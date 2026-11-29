@@ -313,7 +313,7 @@ void ProcessGamepadInput(void) {
     static int abandon_key, abandon_press; // watched every poll, so a quick second press still counts
     { int k = (GetAsyncKeyState(VK_DELETE) & 0x8000) != 0 || (GetAsyncKeyState('4') & 0x8000) != 0;
       if (k && !abandon_key) abandon_press = 1;
-      abandon_key = k; }
+      abandon_key = k; if (!is_menu_open) abandon_press = 0; }
     if (is_menu_open && (GetTickCount() - last_tab_kb > 200)) {
         if (GetAsyncKeyState('Q') & 0x8000) { current_menu_tab = MenuTabStep(current_menu_tab, -1); last_tab_kb = GetTickCount(); }
         if (GetAsyncKeyState('E') & 0x8000) { current_menu_tab = MenuTabStep(current_menu_tab, 1); last_tab_kb = GetTickCount(); }
