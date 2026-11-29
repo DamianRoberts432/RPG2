@@ -1,6 +1,7 @@
 #include <string.h>
 #include "game.h"
 
+#include "worldlife.h"
 // 1st-person AFK view. After AFK_DELAY_MS with no input the camera zooms into
 // the hero's head (UpdateAfkCamera), the screen dips to black, and the world
 // is drawn through the hero's eyes: sky, ground, water, trees, rocks, homes,
@@ -17,7 +18,7 @@ static fx Tk(DWORD ms, int per) { return (fx)(((int64_t)(ms % ((DWORD)per * 1638
 #define FP_MAX_THINGS 240
 #define GAZE_MS 6500
 
-enum { FP_TREE, FP_ROCK, FP_HOME, FP_FIRE, FP_BUTTERFLY, FP_CRITTER, FP_FAMILIAR, FP_BOBBER, FP_ENEMY, FP_NPC, FP_BARREL, FP_LIGHT, FP_ALTAR, FP_STALL, FP_TENT };
+enum { FP_TREE, FP_ROCK, FP_HOME, FP_FIRE, FP_BUTTERFLY, FP_CRITTER, FP_FAMILIAR, FP_BOBBER, FP_ENEMY, FP_NPC, FP_BARREL, FP_LIGHT, FP_ALTAR, FP_STALL, FP_TENT, FP_PROP, FP_BEAST, FP_BRIDGE };
 typedef struct { fx x, y, z, depth; int kind, seed; } FpThing;
 static FpThing things[FP_MAX_THINGS];
 static int thing_count, horizon, bobber_sx = -1, bobber_sy;
@@ -122,6 +123,11 @@ static void GatherThings(void) {
         for (int i = 0; i < village_light_count && i < MAX_VILLAGE_LIGHTS; i++)
             AddThing((village_lights[i].x), (village_lights[i].y), FX(0.0), FP_LIGHT, i * 2 + (village_lights[i].torch != 0));
         if (current_biome == BIOME_CASTLE) AddThing((merchant_x), (merchant_y), FX(0.0), FP_TENT, 0);
+        int kind, face, row, c0, c1;
+        for (int i = 0; WorldPropInfo(i, &qx, &qy, &kind); i++) AddThing(qx, qy, FX(0.0), FP_PROP, kind);
+        for (int i = 0; WorldBeastInfo(i, &qx, &qy, &kind, &face); i++) AddThing(qx, qy, FX(0.0), FP_BEAST, kind * 2 + (face > 0) + i * 8);
+        for (int i = 0; WorldBridgeInfo(i, &row, &c0, &c1); i++)
+            for (int c = c0 - 1; c <= c1 + 1; c++) AddThing(FxI(c) + FX(0.5), FxI(row) + FX(0.5), FX(0.0), FP_BRIDGE, c == c0 - 1 || c == c1 + 1);
     }
     fx bx, by; int nibble;
     if (FishingBobberPos(&bx, &by, &nibble)) AddThing((bx), (by), FX(0.0), FP_BOBBER, nibble);
@@ -1100,6 +1106,86 @@ static void DetailMesh(const FpThing *t) {
     } else if (t->kind == FP_TENT) { // the merchant's red tent
         Prism(x, y, FX(0.0), FX(1.25), FX(0.85), FX(0.0), 4, FX(0.785), RGB(220, 50, 40));
         face_bias = FX(0.02); Prism(x, y, FX(0.0), FX(0.04), FX(0.87), FX(0.87), 4, FX(0.785), RGB(235, 195, 60)); face_bias = FX(0.0);
+    } else if (t->kind == FP_PROP) {
+        if (t->seed == PROP_WELL) { // stone ring, no roof, one post standing and one leaning
+            Prism(x, y, FX(0.0), FX(0.32), FX(0.36), FX(0.34), 8, FX(0.2), RGB(125, 125, 120));
+            face_bias = FX(0.01); Prism(x, y, FX(0.3), FX(0.33), FX(0.25), FX(0.25), 8, FX(0.2), RGB(25, 35, 45)); face_bias = FX(0.0);
+            OBox(x, y, -FX(0.32), FX(0.0), FX(0.3), FX(0.95), FX(0.035), FX(0.035), RGB(100, 70, 42));
+            OBox(x, y, FX(0.45), FX(0.1), FX(0.0), FX(0.06), FX(0.25), FX(0.035), RGB(100, 70, 42));
+            OBox(x, y, FX(0.2), FX(0.45), FX(0.0), FX(0.1), FX(0.08), FX(0.08), RGB(130, 130, 125));
+        } else if (t->seed == PROP_SHACK) { // log cabin ruin: gable and chimney standing, far roof caved in
+            COLORREF logl = RGB(134, 100, 64), logd = RGB(104, 76, 48), roof = RGB(118, 98, 80), stone = RGB(128, 124, 118);
+            fx wh = FX(0.86), rz = FX(1.42), r = FX(0.075), c[3] = { x, y, FX(0.7) };
+            hcos = FX(1.0); hsin = FX(0.0);
+            OBox(x, y, FX(0.0), FX(0.0), FX(0.0), FX(0.06), FX(0.88), FX(0.72), stone); // footing
+            for (int k = 0; k < 5; k++) {
+                fx z = FX(0.14) + k * FX(0.165);
+                COLORREF col = k & 1 ? logd : logl;
+                Bone(x, y, -FX(0.92), -FX(0.65), z, FX(0.92), -FX(0.65), z, r, r, col); // back wall, whole
+                Bone(x, y, -FX(0.8), -FX(0.75), z, -FX(0.8), FX(0.75), z, r, r, col); // gable wall, whole
+                Bone(x, y, -FX(0.92), FX(0.65), z, -FX(0.18), FX(0.65), z, r, r, col); // front wall left of the door
+                if (k < 2) Bone(x, y, FX(0.22), FX(0.65), z, FX(0.92), FX(0.65), z, r, r, col); // right of the door, broken low
+                if (k < 3) Bone(x, y, FX(0.8), -FX(0.75), z, FX(0.8), k < 2 ? FX(0.75) : -FX(0.1), z, r, r, col); // far end, crumbling
+            }
+            fx g[3][3] = { { x - FX(0.8), y - FX(0.65), wh }, { x - FX(0.8), y + FX(0.65), wh }, { x - FX(0.8), y, rz } };
+            AddFace(g, 3, logl, c, 0); // the gable still standing
+            fx r1[4][3] = { { x - FX(0.98), y + FX(0.8), wh - FX(0.06) }, { x + FX(0.12), y + FX(0.8), wh - FX(0.06) }, { x + FX(0.12), y, rz }, { x - FX(0.98), y, rz } };
+            fx r2[4][3] = { { x - FX(0.98), y - FX(0.8), wh - FX(0.06) }, { x + FX(0.62), y - FX(0.8), wh - FX(0.06) }, { x + FX(0.48), y, rz - FX(0.08) }, { x - FX(0.98), y, rz } };
+            AddFace(r1, 4, roof, c, 0); AddFace(r2, 4, roof, c, 0);
+            fx p1[4][3] = { { x + FX(0.18), y + FX(0.05), rz - FX(0.12) }, { x + FX(0.72), y + FX(0.05), rz - FX(0.3) }, { x + FX(0.6), y + FX(0.55), FX(0.08) }, { x + FX(0.1), y + FX(0.55), FX(0.08) } };
+            AddFace(p1, 4, RGB(100, 82, 68), c, 0); // the near slope, fallen in
+            Bone(x, y, -FX(0.98), FX(0.0), rz, FX(0.5), FX(0.0), rz - FX(0.08), FX(0.05), FX(0.05), logd); // ridge beam
+            Bone(x, y, FX(0.5), FX(0.0), rz - FX(0.08), FX(1.05), FX(0.35), FX(0.06), FX(0.045), FX(0.04), logd); // its snapped end
+            for (int k = 0; k < 2; k++) // bare rafters
+                Bone(x, y, FX(0.3) + k * FX(0.3), FX(0.0), rz - FX(0.04) - k * FX(0.04), FX(0.3) + k * FX(0.3), FX(0.8) - k * FX(0.35), wh - k * FX(0.2), FX(0.03), FX(0.03), logd);
+            OBox(x, y, -FX(0.92), FX(0.3), FX(0.0), FX(1.62), FX(0.09), FX(0.12), stone); // chimney
+            OBox(x, y, -FX(0.92), FX(0.3), FX(1.62), FX(1.68), FX(0.11), FX(0.14), RGB(100, 96, 90));
+            face_bias = FX(0.02);
+            fx door[4][3] = { { x - FX(0.16), y + FX(0.66), FX(0.06) }, { x + FX(0.2), y + FX(0.66), FX(0.06) }, { x + FX(0.2), y + FX(0.66), FX(0.7) }, { x - FX(0.16), y + FX(0.66), FX(0.7) } };
+            AddFace(door, 4, RGB(30, 24, 18), c, 0);
+            face_bias = FX(0.0);
+            OBox(x, y, FX(1.05), FX(0.75), FX(0.0), FX(0.06), FX(0.42), FX(0.1), logl); // loose logs in the grass
+            OBox(x, y, -FX(0.4), FX(1.0), FX(0.0), FX(0.05), FX(0.35), FX(0.06), logd);
+        } else { // wrecked cart: tipped bed, one wheel on, one in the grass, a crate
+            COLORREF wood = RGB(135, 95, 55), dark = RGB(85, 58, 35);
+            OBox(x, y, FX(0.0), FX(0.0), FX(0.15), FX(0.3), FX(0.45), FX(0.28), wood);
+            OBox(x, y, -FX(0.75), FX(0.1), FX(0.0), FX(0.05), FX(0.3), FX(0.03), dark);
+            OBox(x, y, -FX(0.15), FX(0.3), FX(0.0), FX(0.38), FX(0.18), FX(0.03), dark);
+            Prism(x + FX(0.5), y + FX(0.45), FX(0.0), FX(0.05), FX(0.2), FX(0.2), 8, FX(0.0), dark);
+            OBox(x, y, -FX(0.5), -FX(0.45), FX(0.0), FX(0.2), FX(0.1), FX(0.1), RGB(160, 120, 70));
+        }
+    } else if (t->kind == FP_BRIDGE) { // a plank deck and rails over the water
+        COLORREF wood = RGB(150, 108, 66), rail = RGB(100, 70, 42);
+        OBox(x, y, FX(0.0), FX(0.0), FX(0.02), FX(0.1), FX(0.5), FX(0.3), wood);
+        for (int s = -1; s <= 1; s += 2) {
+            OBox(x, y, FX(0.0), FxI(s) * 3 / 10, FX(0.1), FX(0.4), FX(0.03), FX(0.03), rail);
+            OBox(x, y, FX(0.0), FxI(s) * 3 / 10, FX(0.36), FX(0.4), FX(0.5), FX(0.025), rail);
+        }
+    } else if (t->kind == FP_BEAST) { // cattle, wild horses and wolves, facing along x
+        int kind = (t->seed >> 1) & 3, i = t->seed >> 3;
+        { fx s = t->seed & 1 ? FX(0.7071) : -FX(0.7071); hcos = s; hsin = -s; } // screen-right is world (1, -1)
+        fx leg = kind == BEAST_HORSE ? FX(0.45) : kind == BEAST_COW ? FX(0.3) : FX(0.22);
+        fx bl = kind == BEAST_WOLF ? FX(0.32) : FX(0.42), bw = kind == BEAST_WOLF ? FX(0.1) : FX(0.17);
+        fx top = leg + (kind == BEAST_HORSE ? FX(0.32) : kind == BEAST_COW ? FX(0.32) : FX(0.2));
+        static const COLORREF horse[3] = { RGB(120, 76, 42), RGB(165, 95, 50), RGB(150, 145, 140) };
+        COLORREF hide = kind == BEAST_COW ? RGB(238, 234, 226) : kind == BEAST_HORSE ? horse[i % 3] : RGB(118, 118, 124);
+        COLORREF dark = kind == BEAST_COW ? RGB(30, 28, 26) : kind == BEAST_HORSE ? RGB(45, 32, 22) : RGB(60, 60, 66);
+        fx swing = FxMul(FX(0.04), FxSin(Tk(now, 120) + FxI(i)));
+        for (int k = 0; k < 4; k++)
+            OBox(x, y, (k < 2 ? -bl : bl) * 3 / 4 + (k & 1 ? swing : -swing), k & 1 ? bw * 2 / 3 : -bw * 2 / 3, FX(0.0), leg, FX(0.04), FX(0.04), dark);
+        OBox(x, y, FX(0.0), FX(0.0), leg, top, bl, bw, hide);
+        if (kind == BEAST_COW) { face_bias = FX(0.01); OBox(x, y, -FX(0.1), bw, leg + FX(0.1), top - FX(0.05), FX(0.12), FX(0.01), dark); face_bias = FX(0.0); }
+        if (kind == BEAST_HORSE) {
+            OBox(x, y, bl + FX(0.05), FX(0.0), top - FX(0.1), top + FX(0.3), FX(0.08), FX(0.07), hide);
+            OBox(x, y, bl + FX(0.18), FX(0.0), top + FX(0.15), top + FX(0.3), FX(0.14), FX(0.06), hide);
+            OBox(x, y, -bl - FX(0.04), FX(0.0), leg, top - FX(0.05), FX(0.03), FX(0.04), dark);
+        } else {
+            fx hz = kind == BEAST_COW ? top - FX(0.05) : top - FX(0.02);
+            OBox(x, y, bl + FX(0.1), FX(0.0), hz - FX(0.18), hz, FX(0.12), bw * 3 / 4, hide);
+            if (kind == BEAST_WOLF) { OBox(x, y, bl + FX(0.06), FX(0.04), hz, hz + FX(0.08), FX(0.02), FX(0.02), dark); OBox(x, y, bl + FX(0.06), -FX(0.04), hz, hz + FX(0.08), FX(0.02), FX(0.02), dark); }
+            OBox(x, y, -bl - FX(0.12), FX(0.0), top - FX(0.12), top - FX(0.06), FX(0.12), FX(0.03), kind == BEAST_WOLF ? hide : dark);
+        }
+        hcos = FX(1.0); hsin = FX(0.0);
     }
 }
 
@@ -1189,7 +1275,7 @@ static int FarFirst(const void *a, const void *b) {
 // butterflies before trees and rocks, with a long look up at the sky now and then.
 static void UpdateGaze(int fresh) {
     static DWORD gaze_until; static int gaze_n; static fx target_yaw, target_pitch;
-    static const int interest[10] = { 10, 6, 18, 50, 40, 32, 45, 95, 60, 30 };
+    static const int interest[FP_BRIDGE + 1] = { 10, 6, 18, 50, 40, 32, 45, 95, 60, 30, 12, 15, 35, 30, 25, 35, 55, 25 };
     DWORD now = GetTickCount();
     if (fresh) {
         yaw = FxAtan2((facing_y), (facing_x)); // look the way the hero faces, diagonals included

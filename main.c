@@ -1,5 +1,6 @@
 #include "game.h"
 
+#include "worldlife.h"
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     if (uMsg == WM_CLOSE && !is_character_creation) { ClearLegendaryDrops(); LeaveHome(); SaveSaveFileToDisk(); }
     if (uMsg == WM_DESTROY) { PostQuitMessage(0); return 0; }
@@ -243,6 +244,8 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                                 }
                             }
                         }
+                        if (BridgeAt(c, r)) DrawBridgeTile(memHDC, c, r);
+                        DrawLandmarkAtTile(memHDC, c, r, sx, sy);
                         if (t_id == 11) { DrawLowPolyTree(memHDC, sx, sy, (r * MAP_SIZE + c)); if (IsBigTree(r * MAP_SIZE + c)) DrawBigCrown(memHDC, sx, sy, r * MAP_SIZE + c); }
                         if (t_id >= 2 && t_id <= 9 && t_id != 1) DrawGroundSceneryDecals(memHDC, sx, sy, t_id, (r * MAP_SIZE + c));
                         if ((t_id == 0 || t_id == 4 || t_id == 5) && GrassTuftHere(c, r)) DrawGrassTuft(memHDC, sx, sy, r * MAP_SIZE + c); // plain ground, sand and snow
@@ -271,7 +274,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                 }
                 DrawCampfires(memHDC); DrawVillageLights(memHDC); DrawChests(memHDC); DrawCacheDiggers(memHDC); DrawBarrels(memHDC); DrawBedroll(memHDC); DrawGroundLoot(memHDC); DrawDroppedItems(memHDC); DrawDebrisTwigs(memHDC); DrawSummonedZombie(memHDC);
                 DrawFlyingArrow(memHDC); DrawFlyingSpear(memHDC); DrawFlyingSpell(memHDC); DrawClassAbilityFX(memHDC); DrawButterflies(memHDC); DrawBloodMistFX(memHDC);
-                DrawEnvironmentalCritters(memHDC); DrawFamiliar(memHDC); DrawFishing(memHDC); DrawMerchantStoreFront(memHDC); DrawVillage(memHDC); DrawNightDarkness(memHDC); DrawNightEyes(memHDC);
+                DrawEnvironmentalCritters(memHDC); DrawWildlife(memHDC); DrawFamiliar(memHDC); DrawFishing(memHDC); DrawMerchantStoreFront(memHDC); DrawVillage(memHDC); DrawNightDarkness(memHDC); DrawNightEyes(memHDC);
                 DrawLockOnMarker(memHDC); DrawWeatherEffects(memHDC); DrawSolitaireSunMoonBeam(memHDC);
                 ApplyCameraZoom(memHDC, view_zoom);
                 DrawAfkView(memHDC);
