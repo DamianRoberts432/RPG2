@@ -51,6 +51,11 @@ static int FindClearing(int cx, int cy, int *ox, int *oy) {
 static void AddProp(int kind, int cx, int cy) {
     int x, y;
     if (prop_n < MAX_PROPS && FindClearing(cx, cy, &x, &y)) { props[prop_n].x = x; props[prop_n].y = y; props[prop_n].kind = kind; prop_n++; }
+    else return;
+    if (kind == PROP_SHACK) // a yard round the ruin, so no tree grows through its walls
+        for (int r = y - 2; r <= y + 3; r++)
+            for (int c = x - 2; c <= x + 3; c++)
+                if (r >= 0 && r < MAP_SIZE && c >= 0 && c < MAP_SIZE && VISUAL_MAP[r][c] == 11) VISUAL_MAP[r][c] = 0;
 }
 
 static void AddBridge(int row) {
@@ -228,19 +233,49 @@ static void DrawWell(HDC hdc, int x, int y) { // tumbledown stone well, its roof
     Ell(hdc, x + 18, y + 8, x + 26, y + 13, RGB(130, 130, 125));     // a fallen stone
 }
 
-static void DrawShack(HDC hdc, int x, int y) { // broken-down shack, half its roof caved in
-    COLORREF wall = RGB(120, 92, 62), dark = RGB(80, 60, 40);
-    POINT left[4] = { { x - 30, y }, { x, y + 15 }, { x, y - 13 }, { x - 30, y - 28 } };
-    POINT right[4] = { { x, y + 15 }, { x + 30, y }, { x + 30, y - 18 }, { x, y - 13 } };
-    Poly(hdc, left, 4, wall); Poly(hdc, right, 4, dark);
-    POINT door[4] = { { x + 10, y + 10 }, { x + 19, y + 6 }, { x + 19, y - 9 }, { x + 10, y - 5 } };
-    Poly(hdc, door, 4, RGB(25, 20, 15));
-    for (int k = 1; k < 4; k++) Line(hdc, x - 30 + k * 7, y + k * 4 - 1, x - 30 + k * 7, y - 28 + k * 4 + 6, dark, 1);
-    POINT roof[4] = { { x - 34, y - 26 }, { x - 2, y - 46 }, { x + 4, y - 14 }, { x - 30, y - 30 } }; // the half still up
-    Poly(hdc, roof, 4, RGB(105, 70, 50));
-    POINT fallen[4] = { { x + 6, y - 12 }, { x + 30, y - 18 }, { x + 36, y - 4 }, { x + 12, y + 2 } }; // the half on the floor
-    Poly(hdc, fallen, 4, RGB(90, 62, 45));
-    Line(hdc, x + 30, y + 4, x + 44, y + 12, RGB(130, 95, 60), 3); Line(hdc, x - 36, y + 6, x - 22, y + 14, RGB(130, 95, 60), 3); // loose planks
+static POINT Up(POINT p, int h) { p.y -= h; return p; }
+// A log cabin gone to ruin: gable end still standing with its chimney, the far half
+// of the roof caved in to bare rafters, the side wall broken down, roofing in the grass.
+static void DrawShack(HDC hdc, int x, int y) {
+    const int h = 26, rise = 20;
+    COLORREF logl = RGB(134, 100, 64), logd = RGB(96, 70, 45), seam = RGB(68, 48, 30), plank = RGB(100, 82, 66);
+    COLORREF roofl = RGB(122, 102, 84), roofd = RGB(88, 72, 60), dark = RGB(46, 34, 24), stone = RGB(132, 128, 120), stoned = RGB(98, 94, 88);
+    POINT W = { x - 44, y }, S = { x, y + 22 }, E = { x + 44, y }, N = { x, y - 22 };
+    POINT A = Lerp(W, S, 1, 2), B = Lerp(N, E, 1, 2), M = Lerp(A, B, 9, 20), SM = Lerp(S, E, 9, 20);
+    POINT floor[4] = { W, S, E, N }; Poly(hdc, floor, 4, RGB(70, 54, 38));
+    POINT ch = Lerp(W, N, 1, 2); // stone chimney on the back gable
+    POINT chl[4] = { { ch.x - 7, ch.y + 3 }, { ch.x, ch.y + 6 }, { ch.x, ch.y - h - rise - 8 }, { ch.x - 7, ch.y - h - rise - 11 } };
+    POINT chr[4] = { { ch.x, ch.y + 6 }, { ch.x + 7, ch.y + 3 }, { ch.x + 7, ch.y - h - rise - 13 }, { ch.x, ch.y - h - rise - 8 } };
+    Poly(hdc, chl, 4, stone); Poly(hdc, chr, 4, stoned);
+    for (int k = 1; k < 5; k++) Line(hdc, ch.x - 6, ch.y - k * 11 + 3, ch.x + 6, ch.y - k * 11 + 2, RGB(80, 76, 70), 1);
+    POINT back[4] = { Up(A, h + rise), Up(B, h + rise), Up(N, h - 2), Up(W, h - 2) }; // far slope, whole
+    Poly(hdc, back, 4, roofd);
+    for (int k = 1; k < 6; k++) { POINT p = Lerp(back[0], back[1], k, 6), q = Lerp(back[3], back[2], k, 6); Line(hdc, p.x, p.y, q.x, q.y, RGB(72, 58, 48), 1); }
+    POINT inner[4] = { Up(M, h + rise), Up(B, h + rise), Up(E, h), Up(SM, h) }; // through the hole: the shadowed far wall
+    Poly(hdc, inner, 4, dark);
+    POINT side[6] = { S, E, Up(E, 6), Up(Lerp(S, E, 2, 3), 11), Up(Lerp(S, E, 1, 3), 21), Up(S, h) }; // near wall, broken down
+    Poly(hdc, side, 6, logd);
+    static const int course_end[4] = { 6, 5, 3, 2 }; // sixths of the wall each log course still spans
+    for (int k = 0; k < 4; k++) { POINT p = Up(S, 6 + k * 5), q = Up(Lerp(S, E, course_end[k], 6), 6 + k * 5); Line(hdc, p.x, p.y, q.x, q.y, seam, 1); }
+    POINT door[4] = { Lerp(S, E, 1, 8), Lerp(S, E, 2, 7), Up(Lerp(S, E, 2, 7), 19), Up(Lerp(S, E, 1, 8), 19) };
+    Poly(hdc, door, 4, RGB(28, 22, 16));
+    POINT gable[5] = { W, S, Up(S, h), Up(A, h + rise), Up(W, h) }; // the gable end, still whole
+    Poly(hdc, gable, 5, logl);
+    for (int z = 5; z < h; z += 5) { POINT p = Up(W, z), q = Up(S, z); Line(hdc, p.x, p.y, q.x, q.y, seam, 1); }
+    POINT win[4] = { Up(Lerp(W, S, 3, 8), 10), Up(Lerp(W, S, 5, 8), 10), Up(Lerp(W, S, 5, 8), 20), Up(Lerp(W, S, 3, 8), 20) };
+    Poly(hdc, win, 4, RGB(28, 22, 16));
+    Line(hdc, win[1].x, win[1].y, win[1].x + 6, win[1].y + 8, logd, 2); // a shutter hanging off one hinge
+    POINT eS = { S.x + 3, S.y - h + 4 }, eSM = { SM.x + 3, SM.y - h + 4 };
+    POINT front[5] = { Up(A, h + rise + 1), Up(M, h + rise + 1), { eSM.x - 4, eSM.y - 3 }, eSM, eS }; // near slope: the gable half
+    Poly(hdc, front, 5, roofl);
+    for (int k = 1; k < 5; k++) { POINT p = Lerp(front[0], front[1], k, 5), q = Lerp(eS, eSM, k, 5); Line(hdc, p.x, p.y, q.x, q.y, plank, 1); }
+    for (int k = 1; k < 3; k++) { POINT p = Up(Lerp(M, B, k, 3), h + rise), q = Up(Lerp(SM, E, k, 3), h + (k == 2 ? 6 : 0)); Line(hdc, p.x, p.y, q.x, q.y, logd, 2); } // bare rafters
+    POINT r0 = Up(A, h + rise + 1), r1 = Up(Lerp(A, B, 3, 4), h + rise);
+    Line(hdc, r0.x, r0.y, r1.x, r1.y, seam, 2); // ridge beam, snapped
+    POINT fall[4] = { { E.x - 4, E.y + 10 }, { E.x + 20, E.y }, { E.x + 30, E.y + 12 }, { E.x + 6, E.y + 23 } }; // the fallen roof
+    Poly(hdc, fall, 4, roofl);
+    for (int k = 1; k < 4; k++) { POINT p = Lerp(fall[0], fall[1], k, 4), q = Lerp(fall[3], fall[2], k, 4); Line(hdc, p.x, p.y, q.x, q.y, plank, 1); }
+    Line(hdc, W.x - 8, W.y + 10, W.x + 10, W.y + 19, logl, 3); Line(hdc, S.x + 6, S.y + 6, S.x + 22, S.y + 4, logd, 3); // loose logs
 }
 
 static void DrawWreckedCart(HDC hdc, int x, int y) { // a cart the bandits tipped and stripped

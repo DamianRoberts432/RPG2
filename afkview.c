@@ -1113,14 +1113,39 @@ static void DetailMesh(const FpThing *t) {
             OBox(x, y, -FX(0.32), FX(0.0), FX(0.3), FX(0.95), FX(0.035), FX(0.035), RGB(100, 70, 42));
             OBox(x, y, FX(0.45), FX(0.1), FX(0.0), FX(0.06), FX(0.25), FX(0.035), RGB(100, 70, 42));
             OBox(x, y, FX(0.2), FX(0.45), FX(0.0), FX(0.1), FX(0.08), FX(0.08), RGB(130, 130, 125));
-        } else if (t->seed == PROP_SHACK) { // two walls left standing, half a roof, planks about
-            COLORREF wall = RGB(120, 92, 62), roof = RGB(105, 70, 50);
-            OBox(x, y, FX(0.0), -FX(0.75), FX(0.0), FX(0.95), FX(0.8), FX(0.05), wall);
-            OBox(x, y, -FX(0.75), FX(0.0), FX(0.0), FX(0.7), FX(0.05), FX(0.8), wall);
-            OBox(x, y, FX(0.75), -FX(0.4), FX(0.0), FX(0.45), FX(0.05), FX(0.4), wall);
-            OBox(x, y, -FX(0.3), -FX(0.3), FX(0.95), FX(1.02), FX(0.5), FX(0.5), roof);
-            OBox(x, y, FX(0.3), FX(0.35), FX(0.0), FX(0.06), FX(0.5), FX(0.35), roof);
-            OBox(x, y, FX(1.0), FX(0.7), FX(0.0), FX(0.04), FX(0.35), FX(0.05), RGB(130, 95, 60));
+        } else if (t->seed == PROP_SHACK) { // log cabin ruin: gable and chimney standing, far roof caved in
+            COLORREF logl = RGB(134, 100, 64), logd = RGB(104, 76, 48), roof = RGB(118, 98, 80), stone = RGB(128, 124, 118);
+            fx wh = FX(0.86), rz = FX(1.42), r = FX(0.075), c[3] = { x, y, FX(0.7) };
+            hcos = FX(1.0); hsin = FX(0.0);
+            OBox(x, y, FX(0.0), FX(0.0), FX(0.0), FX(0.06), FX(0.88), FX(0.72), stone); // footing
+            for (int k = 0; k < 5; k++) {
+                fx z = FX(0.14) + k * FX(0.165);
+                COLORREF col = k & 1 ? logd : logl;
+                Bone(x, y, -FX(0.92), -FX(0.65), z, FX(0.92), -FX(0.65), z, r, r, col); // back wall, whole
+                Bone(x, y, -FX(0.8), -FX(0.75), z, -FX(0.8), FX(0.75), z, r, r, col); // gable wall, whole
+                Bone(x, y, -FX(0.92), FX(0.65), z, -FX(0.18), FX(0.65), z, r, r, col); // front wall left of the door
+                if (k < 2) Bone(x, y, FX(0.22), FX(0.65), z, FX(0.92), FX(0.65), z, r, r, col); // right of the door, broken low
+                if (k < 3) Bone(x, y, FX(0.8), -FX(0.75), z, FX(0.8), k < 2 ? FX(0.75) : -FX(0.1), z, r, r, col); // far end, crumbling
+            }
+            fx g[3][3] = { { x - FX(0.8), y - FX(0.65), wh }, { x - FX(0.8), y + FX(0.65), wh }, { x - FX(0.8), y, rz } };
+            AddFace(g, 3, logl, c, 0); // the gable still standing
+            fx r1[4][3] = { { x - FX(0.98), y + FX(0.8), wh - FX(0.06) }, { x + FX(0.12), y + FX(0.8), wh - FX(0.06) }, { x + FX(0.12), y, rz }, { x - FX(0.98), y, rz } };
+            fx r2[4][3] = { { x - FX(0.98), y - FX(0.8), wh - FX(0.06) }, { x + FX(0.62), y - FX(0.8), wh - FX(0.06) }, { x + FX(0.48), y, rz - FX(0.08) }, { x - FX(0.98), y, rz } };
+            AddFace(r1, 4, roof, c, 0); AddFace(r2, 4, roof, c, 0);
+            fx p1[4][3] = { { x + FX(0.18), y + FX(0.05), rz - FX(0.12) }, { x + FX(0.72), y + FX(0.05), rz - FX(0.3) }, { x + FX(0.6), y + FX(0.55), FX(0.08) }, { x + FX(0.1), y + FX(0.55), FX(0.08) } };
+            AddFace(p1, 4, RGB(100, 82, 68), c, 0); // the near slope, fallen in
+            Bone(x, y, -FX(0.98), FX(0.0), rz, FX(0.5), FX(0.0), rz - FX(0.08), FX(0.05), FX(0.05), logd); // ridge beam
+            Bone(x, y, FX(0.5), FX(0.0), rz - FX(0.08), FX(1.05), FX(0.35), FX(0.06), FX(0.045), FX(0.04), logd); // its snapped end
+            for (int k = 0; k < 2; k++) // bare rafters
+                Bone(x, y, FX(0.3) + k * FX(0.3), FX(0.0), rz - FX(0.04) - k * FX(0.04), FX(0.3) + k * FX(0.3), FX(0.8) - k * FX(0.35), wh - k * FX(0.2), FX(0.03), FX(0.03), logd);
+            OBox(x, y, -FX(0.92), FX(0.3), FX(0.0), FX(1.62), FX(0.09), FX(0.12), stone); // chimney
+            OBox(x, y, -FX(0.92), FX(0.3), FX(1.62), FX(1.68), FX(0.11), FX(0.14), RGB(100, 96, 90));
+            face_bias = FX(0.02);
+            fx door[4][3] = { { x - FX(0.16), y + FX(0.66), FX(0.06) }, { x + FX(0.2), y + FX(0.66), FX(0.06) }, { x + FX(0.2), y + FX(0.66), FX(0.7) }, { x - FX(0.16), y + FX(0.66), FX(0.7) } };
+            AddFace(door, 4, RGB(30, 24, 18), c, 0);
+            face_bias = FX(0.0);
+            OBox(x, y, FX(1.05), FX(0.75), FX(0.0), FX(0.06), FX(0.42), FX(0.1), logl); // loose logs in the grass
+            OBox(x, y, -FX(0.4), FX(1.0), FX(0.0), FX(0.05), FX(0.35), FX(0.06), logd);
         } else { // wrecked cart: tipped bed, one wheel on, one in the grass, a crate
             COLORREF wood = RGB(135, 95, 55), dark = RGB(85, 58, 35);
             OBox(x, y, FX(0.0), FX(0.0), FX(0.15), FX(0.3), FX(0.45), FX(0.28), wood);
