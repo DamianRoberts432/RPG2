@@ -512,6 +512,7 @@ void DrawTabbedMenuOverlay(HDC hdc) {
         sprintf(buf, "[1] XP Multiplier: %sx   (Modify with Left/Right Arrow)", FxStr(opt_xp_mult, 1)); TextOut(hdc, 100, 140, buf, (int)strlen(buf));
         sprintf(buf, "[2] Loot Multiplier: %sx", FxStr(opt_loot_mult, 1)); TextOut(hdc, 100, 180, buf, (int)strlen(buf));
         sprintf(buf, "[3] Day/Night Cycle Speed: %sx", FxStr(opt_day_night_speed, 1)); TextOut(hdc, 100, 220, buf, (int)strlen(buf));
+        sprintf(buf, "[4] Sound effects: %s    [5] Music: %s", sfx_enabled ? "ON" : "OFF", music_enabled ? "ON" : "OFF"); TextOut(hdc, 100, 250, buf, (int)strlen(buf));
         SetTextColor(hdc, RGB(255, 120, 100));
         TextOut(hdc, 100, 280, "[9] / Back: Delete save file (press twice to confirm)", 53);
         DrawPanel(hdc, 80, 330, 900, 570);

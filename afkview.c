@@ -1,6 +1,7 @@
 #include <string.h>
 #include "game.h"
 
+#include "worldlife.h"
 // 1st-person AFK view. After AFK_DELAY_MS with no input the camera zooms into
 // the hero's head (UpdateAfkCamera), the screen dips to black, and the world
 // is drawn through the hero's eyes: sky, ground, water, trees, rocks, homes,
@@ -17,7 +18,7 @@ static fx Tk(DWORD ms, int per) { return (fx)(((int64_t)(ms % ((DWORD)per * 1638
 #define FP_MAX_THINGS 240
 #define GAZE_MS 6500
 
-enum { FP_TREE, FP_ROCK, FP_HOME, FP_FIRE, FP_BUTTERFLY, FP_CRITTER, FP_FAMILIAR, FP_BOBBER, FP_ENEMY, FP_NPC, FP_BARREL, FP_LIGHT, FP_ALTAR, FP_STALL, FP_TENT };
+enum { FP_TREE, FP_ROCK, FP_HOME, FP_FIRE, FP_BUTTERFLY, FP_CRITTER, FP_FAMILIAR, FP_BOBBER, FP_ENEMY, FP_NPC, FP_BARREL, FP_LIGHT, FP_ALTAR, FP_STALL, FP_TENT, FP_PROP, FP_BEAST, FP_BRIDGE };
 typedef struct { fx x, y, z, depth; int kind, seed; } FpThing;
 static FpThing things[FP_MAX_THINGS];
 static int thing_count, horizon, bobber_sx = -1, bobber_sy;
@@ -122,6 +123,11 @@ static void GatherThings(void) {
         for (int i = 0; i < village_light_count && i < MAX_VILLAGE_LIGHTS; i++)
             AddThing((village_lights[i].x), (village_lights[i].y), FX(0.0), FP_LIGHT, i * 2 + (village_lights[i].torch != 0));
         if (current_biome == BIOME_CASTLE) AddThing((merchant_x), (merchant_y), FX(0.0), FP_TENT, 0);
+        int kind, face, row, c0, c1;
+        for (int i = 0; WorldPropInfo(i, &qx, &qy, &kind); i++) AddThing(qx, qy, FX(0.0), FP_PROP, kind);
+        for (int i = 0; WorldBeastInfo(i, &qx, &qy, &kind, &face); i++) AddThing(qx, qy, FX(0.0), FP_BEAST, kind * 2 + (face > 0) + i * 8);
+        for (int i = 0; WorldBridgeInfo(i, &row, &c0, &c1); i++)
+            for (int c = c0 - 1; c <= c1 + 1; c++) AddThing(FxI(c) + FX(0.5), FxI(row) + FX(0.5), FX(0.0), FP_BRIDGE, c == c0 - 1 || c == c1 + 1);
     }
     fx bx, by; int nibble;
     if (FishingBobberPos(&bx, &by, &nibble)) AddThing((bx), (by), FX(0.0), FP_BOBBER, nibble);
@@ -1100,6 +1106,61 @@ static void DetailMesh(const FpThing *t) {
     } else if (t->kind == FP_TENT) { // the merchant's red tent
         Prism(x, y, FX(0.0), FX(1.25), FX(0.85), FX(0.0), 4, FX(0.785), RGB(220, 50, 40));
         face_bias = FX(0.02); Prism(x, y, FX(0.0), FX(0.04), FX(0.87), FX(0.87), 4, FX(0.785), RGB(235, 195, 60)); face_bias = FX(0.0);
+    } else if (t->kind == FP_PROP) {
+        if (t->seed == PROP_WELL) { // stone ring, no roof, one post standing and one leaning
+            Prism(x, y, FX(0.0), FX(0.32), FX(0.36), FX(0.34), 8, FX(0.2), RGB(125, 125, 120));
+            face_bias = FX(0.01); Prism(x, y, FX(0.3), FX(0.33), FX(0.25), FX(0.25), 8, FX(0.2), RGB(25, 35, 45)); face_bias = FX(0.0);
+            OBox(x, y, -FX(0.32), FX(0.0), FX(0.3), FX(0.95), FX(0.035), FX(0.035), RGB(100, 70, 42));
+            OBox(x, y, FX(0.45), FX(0.1), FX(0.0), FX(0.06), FX(0.25), FX(0.035), RGB(100, 70, 42));
+            OBox(x, y, FX(0.2), FX(0.45), FX(0.0), FX(0.1), FX(0.08), FX(0.08), RGB(130, 130, 125));
+        } else if (t->seed == PROP_SHACK) { // two walls left standing, half a roof, planks about
+            COLORREF wall = RGB(120, 92, 62), roof = RGB(105, 70, 50);
+            OBox(x, y, FX(0.0), -FX(0.75), FX(0.0), FX(0.95), FX(0.8), FX(0.05), wall);
+            OBox(x, y, -FX(0.75), FX(0.0), FX(0.0), FX(0.7), FX(0.05), FX(0.8), wall);
+            OBox(x, y, FX(0.75), -FX(0.4), FX(0.0), FX(0.45), FX(0.05), FX(0.4), wall);
+            OBox(x, y, -FX(0.3), -FX(0.3), FX(0.95), FX(1.02), FX(0.5), FX(0.5), roof);
+            OBox(x, y, FX(0.3), FX(0.35), FX(0.0), FX(0.06), FX(0.5), FX(0.35), roof);
+            OBox(x, y, FX(1.0), FX(0.7), FX(0.0), FX(0.04), FX(0.35), FX(0.05), RGB(130, 95, 60));
+        } else { // wrecked cart: tipped bed, one wheel on, one in the grass, a crate
+            COLORREF wood = RGB(135, 95, 55), dark = RGB(85, 58, 35);
+            OBox(x, y, FX(0.0), FX(0.0), FX(0.15), FX(0.3), FX(0.45), FX(0.28), wood);
+            OBox(x, y, -FX(0.75), FX(0.1), FX(0.0), FX(0.05), FX(0.3), FX(0.03), dark);
+            OBox(x, y, -FX(0.15), FX(0.3), FX(0.0), FX(0.38), FX(0.18), FX(0.03), dark);
+            Prism(x + FX(0.5), y + FX(0.45), FX(0.0), FX(0.05), FX(0.2), FX(0.2), 8, FX(0.0), dark);
+            OBox(x, y, -FX(0.5), -FX(0.45), FX(0.0), FX(0.2), FX(0.1), FX(0.1), RGB(160, 120, 70));
+        }
+    } else if (t->kind == FP_BRIDGE) { // a plank deck and rails over the water
+        COLORREF wood = RGB(150, 108, 66), rail = RGB(100, 70, 42);
+        OBox(x, y, FX(0.0), FX(0.0), FX(0.02), FX(0.1), FX(0.5), FX(0.3), wood);
+        for (int s = -1; s <= 1; s += 2) {
+            OBox(x, y, FX(0.0), FxI(s) * 3 / 10, FX(0.1), FX(0.4), FX(0.03), FX(0.03), rail);
+            OBox(x, y, FX(0.0), FxI(s) * 3 / 10, FX(0.36), FX(0.4), FX(0.5), FX(0.025), rail);
+        }
+    } else if (t->kind == FP_BEAST) { // cattle, wild horses and wolves, facing along x
+        int kind = (t->seed >> 1) & 3, i = t->seed >> 3;
+        { fx s = t->seed & 1 ? FX(0.7071) : -FX(0.7071); hcos = s; hsin = -s; } // screen-right is world (1, -1)
+        fx leg = kind == BEAST_HORSE ? FX(0.45) : kind == BEAST_COW ? FX(0.3) : FX(0.22);
+        fx bl = kind == BEAST_WOLF ? FX(0.32) : FX(0.42), bw = kind == BEAST_WOLF ? FX(0.1) : FX(0.17);
+        fx top = leg + (kind == BEAST_HORSE ? FX(0.32) : kind == BEAST_COW ? FX(0.32) : FX(0.2));
+        static const COLORREF horse[3] = { RGB(120, 76, 42), RGB(165, 95, 50), RGB(150, 145, 140) };
+        COLORREF hide = kind == BEAST_COW ? RGB(238, 234, 226) : kind == BEAST_HORSE ? horse[i % 3] : RGB(118, 118, 124);
+        COLORREF dark = kind == BEAST_COW ? RGB(30, 28, 26) : kind == BEAST_HORSE ? RGB(45, 32, 22) : RGB(60, 60, 66);
+        fx swing = FxMul(FX(0.04), FxSin(Tk(now, 120) + FxI(i)));
+        for (int k = 0; k < 4; k++)
+            OBox(x, y, (k < 2 ? -bl : bl) * 3 / 4 + (k & 1 ? swing : -swing), k & 1 ? bw * 2 / 3 : -bw * 2 / 3, FX(0.0), leg, FX(0.04), FX(0.04), dark);
+        OBox(x, y, FX(0.0), FX(0.0), leg, top, bl, bw, hide);
+        if (kind == BEAST_COW) { face_bias = FX(0.01); OBox(x, y, -FX(0.1), bw, leg + FX(0.1), top - FX(0.05), FX(0.12), FX(0.01), dark); face_bias = FX(0.0); }
+        if (kind == BEAST_HORSE) {
+            OBox(x, y, bl + FX(0.05), FX(0.0), top - FX(0.1), top + FX(0.3), FX(0.08), FX(0.07), hide);
+            OBox(x, y, bl + FX(0.18), FX(0.0), top + FX(0.15), top + FX(0.3), FX(0.14), FX(0.06), hide);
+            OBox(x, y, -bl - FX(0.04), FX(0.0), leg, top - FX(0.05), FX(0.03), FX(0.04), dark);
+        } else {
+            fx hz = kind == BEAST_COW ? top - FX(0.05) : top - FX(0.02);
+            OBox(x, y, bl + FX(0.1), FX(0.0), hz - FX(0.18), hz, FX(0.12), bw * 3 / 4, hide);
+            if (kind == BEAST_WOLF) { OBox(x, y, bl + FX(0.06), FX(0.04), hz, hz + FX(0.08), FX(0.02), FX(0.02), dark); OBox(x, y, bl + FX(0.06), -FX(0.04), hz, hz + FX(0.08), FX(0.02), FX(0.02), dark); }
+            OBox(x, y, -bl - FX(0.12), FX(0.0), top - FX(0.12), top - FX(0.06), FX(0.12), FX(0.03), kind == BEAST_WOLF ? hide : dark);
+        }
+        hcos = FX(1.0); hsin = FX(0.0);
     }
 }
 

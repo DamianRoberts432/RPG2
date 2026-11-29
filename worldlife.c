@@ -1,0 +1,316 @@
+#include "game.h"
+#include "render_world.h"
+#include "worldgen.h"
+#include "farming.h"
+#include "worldlife.h"
+
+// Everything is rebuilt per screen from the screen's own hash, so the
+// screen's rand() sequence and the save file are untouched.
+#define MAX_PROPS 4
+#define MAX_BRIDGES 2
+#define MAX_BEASTS 8
+
+typedef struct { int x, y, kind; } WorldProp;
+typedef struct { fx x, y, tx, ty; int kind, timer, active, face, flee; } Beast;
+
+static WorldProp props[MAX_PROPS];
+static int prop_n;
+static int bridge_row[MAX_BRIDGES], bridge_c0[MAX_BRIDGES], bridge_c1[MAX_BRIDGES], bridge_n;
+static Beast beasts[MAX_BEASTS];
+static unsigned life_seed;
+static int howled;
+
+static unsigned LifeRand(void) { life_seed = life_seed * 1103515245u + 12345u; return (life_seed >> 16) & 0x7FFF; }
+
+static int OpenTile(int c, int r) {
+    if (c < 3 || r < 3 || c >= MAP_SIZE - 3 || r >= MAP_SIZE - 3) return 0;
+    int t = VISUAL_MAP[r][c];
+    return t != 1 && t != 12 && !VillageBlocksAt(c, r) && !HighwayAt(c, r) && !FootpathAt(c, r);
+}
+
+// Nearest spot to (cx, cy) whose 3x3 block is open ground; trees there are cleared.
+static int FindClearing(int cx, int cy, int *ox, int *oy) {
+    for (int d = 0; d < 12; d++)
+        for (int r = cy - d; r <= cy + d; r++)
+            for (int c = cx - d; c <= cx + d; c++) {
+                if (abs(r - cy) != d && abs(c - cx) != d) continue;
+                int ok = 1;
+                for (int j = -1; j <= 1 && ok; j++)
+                    for (int i = -1; i <= 1 && ok; i++) ok = OpenTile(c + i, r + j);
+                for (int k = 0; k < prop_n && ok; k++) ok = abs(props[k].x - c) > 4 || abs(props[k].y - r) > 4;
+                if (!ok) continue;
+                for (int j = -1; j <= 1; j++)
+                    for (int i = -1; i <= 1; i++)
+                        if (VISUAL_MAP[r + j][c + i] == 11) VISUAL_MAP[r + j][c + i] = 0;
+                *ox = c; *oy = r;
+                return 1;
+            }
+    return 0;
+}
+
+static void AddProp(int kind, int cx, int cy) {
+    int x, y;
+    if (prop_n < MAX_PROPS && FindClearing(cx, cy, &x, &y)) { props[prop_n].x = x; props[prop_n].y = y; props[prop_n].kind = kind; prop_n++; }
+}
+
+static void AddBridge(int row) {
+    int c0 = -1, c1 = -1;
+    for (int c = 0; c < MAP_SIZE; c++) if (VISUAL_MAP[row][c] == 12) { if (c0 < 0) c0 = c; c1 = c; }
+    if (c0 <= 0 || c1 >= MAP_SIZE - 1 || c1 - c0 > 12 || bridge_n >= MAX_BRIDGES) return;
+    for (int c = c0 - 2; c <= c1 + 2; c++) // clear the approaches
+        if (c >= 0 && c < MAP_SIZE && VISUAL_MAP[row][c] == 11) VISUAL_MAP[row][c] = 0;
+    bridge_row[bridge_n] = row; bridge_c0[bridge_n] = c0; bridge_c1[bridge_n] = c1; bridge_n++;
+}
+
+static void AddHerd(int kind, int n) {
+    int cx, cy, start = 0;
+    while (start < MAX_BEASTS && beasts[start].active) start++;
+    if (start >= MAX_BEASTS || !FindClearing(8 + (int)(LifeRand() % (MAP_SIZE - 16)), 8 + (int)(LifeRand() % (MAP_SIZE - 16)), &cx, &cy)) return;
+    for (int i = start; i < start + n && i < MAX_BEASTS; i++) {
+        Beast *b = &beasts[i];
+        b->kind = kind; b->active = 1; b->flee = 0;
+        b->x = FxI(cx) + FX(0.5) + FxI((int)(LifeRand() % 5) - 2); b->y = FxI(cy) + FX(0.5) + FxI((int)(LifeRand() % 5) - 2);
+        b->tx = b->x; b->ty = b->y; b->timer = (int)(LifeRand() % 120); b->face = LifeRand() & 1 ? 1 : -1;
+    }
+}
+
+void SpawnWorldLife(void) {
+    prop_n = 0; bridge_n = 0; howled = 0;
+    for (int i = 0; i < MAX_BEASTS; i++) beasts[i].active = 0;
+    life_seed = (unsigned)current_screen_index * 2654435761u + 4099u;
+    if (in_cave || current_biome == BIOME_CAVE || current_biome == BIOME_CASTLE || current_screen_index >= 20000) return;
+    int h, m; GetGameClock(&h, &m);
+    int night = h >= 21 || h < 6;
+    int site = WorldSiteAt(screen_grid_x, screen_grid_y), road = WorldRoadBits(screen_grid_x, screen_grid_y);
+    if (current_biome == BIOME_RIVER) { AddBridge(MAP_SIZE / 3 + (int)(LifeRand() % 6)); AddBridge(2 * MAP_SIZE / 3 + (int)(LifeRand() % 6)); }
+    if (current_biome == BIOME_OCEAN || (current_biome == BIOME_LAKE && LifeRand() % 2)) return;
+    if (site == SITE_NONE) {
+        if (LifeRand() % 4 == 0) AddProp(LifeRand() % 2 ? PROP_WELL : PROP_SHACK, 10 + (int)(LifeRand() % (MAP_SIZE - 20)), 10 + (int)(LifeRand() % (MAP_SIZE - 20)));
+        if (road && LifeRand() % 3 == 0) AddProp(PROP_CART, MAP_SIZE / 2 + 3, MAP_SIZE / 2 + 3 + (int)(LifeRand() % 10)); // bandits struck on the road
+    } else if (site == SITE_VILLAGE) {
+        AddProp(PROP_WELL, MAP_SIZE / 2 - 14, MAP_SIZE / 2 + 12);
+        if (LifeRand() % 3 == 0) AddProp(PROP_CART, MAP_SIZE / 2 + 14, MAP_SIZE / 2 - 12); // a raid's leftovers
+    }
+    switch (current_biome) {
+    case BIOME_PRAIRIE: case BIOME_GRASSLANDS:
+        if (LifeRand() % 2) AddHerd(BEAST_COW, 3 + (int)(LifeRand() % 2));
+        if (LifeRand() % 3 == 0) AddHerd(BEAST_HORSE, 2 + (int)(LifeRand() % 2));
+        if (night && LifeRand() % 3 == 0) AddHerd(BEAST_WOLF, 2);
+        break;
+    case BIOME_FOREST: case BIOME_TUNDRA: case BIOME_MOUNTAIN:
+        if (LifeRand() % (night ? 2 : 3) == 0) AddHerd(BEAST_WOLF, 2 + (int)(LifeRand() % 2));
+        break;
+    case BIOME_OASIS: case BIOME_BEACH:
+        if (LifeRand() % 3 == 0) AddHerd(BEAST_HORSE, 2);
+        break;
+    default: break;
+    }
+    if (site == SITE_VILLAGE && !night) AddHerd(BEAST_COW, 2);
+}
+
+int BridgeAt(int x, int y) {
+    for (int i = 0; i < bridge_n; i++)
+        if (y == bridge_row[i] && x >= bridge_c0[i] - 1 && x <= bridge_c1[i] + 1) return 1;
+    return 0;
+}
+
+int LandmarkBlocksAt(int x, int y) {
+    for (int i = 0; i < prop_n; i++) {
+        int w = props[i].kind == PROP_SHACK ? 1 : 0; // shacks fill 2x2 tiles
+        if (x >= props[i].x && x <= props[i].x + w && y >= props[i].y && y <= props[i].y + w) return 1;
+    }
+    return 0;
+}
+
+static int BeastCanWalk(fx x, fx y) {
+    int c = FxTrunc(x), r = FxTrunc(y);
+    if (c < 2 || r < 2 || c >= MAP_SIZE - 2 || r >= MAP_SIZE - 2) return 0;
+    int t = VISUAL_MAP[r][c];
+    return t != 1 && t != 11 && (t != 12 || BridgeAt(c, r)) && !LandmarkBlocksAt(c, r) && !VillageBlocksAt(c, r);
+}
+
+// Cattle graze and shuffle off, wild horses gallop away when you get close,
+// wolves trot as a pack after their leader and keep their distance.
+void UpdateWildlife(void) {
+    int leader = -1, h, m; GetGameClock(&h, &m);
+    for (int i = 0; i < MAX_BEASTS; i++) {
+        Beast *b = &beasts[i];
+        if (!b->active) continue;
+        if (b->kind == BEAST_WOLF && leader < 0) leader = i;
+        fx dx = b->x - player_x, dy = b->y - player_y, d = FxAbs(dx) + FxAbs(dy);
+        fx scare = b->kind == BEAST_COW ? FX(1.5) : b->kind == BEAST_HORSE ? FX(3.5) : FX(4.5);
+        if (inside_home < 0 && d < scare && !b->flee) { // run directly away
+            b->flee = b->kind == BEAST_COW ? 30 : 70;
+            b->tx = b->x + (dx > 0 ? FX(4.0) : -FX(4.0)); b->ty = b->y + (dy > 0 ? FX(4.0) : -FX(4.0));
+        }
+        if (--b->timer <= 0 && !b->flee) {
+            b->timer = 90 + (int)(LifeRand() % 150);
+            fx ax = b->x, ay = b->y;
+            if (b->kind == BEAST_WOLF && leader >= 0 && leader != i) { ax = beasts[leader].x; ay = beasts[leader].y; }
+            fx range = b->kind == BEAST_COW ? FX(2.0) : FX(4.0);
+            b->tx = ax + FxMul(range, FxI((int)(LifeRand() % 9) - 4)) / 4;
+            b->ty = ay + FxMul(range, FxI((int)(LifeRand() % 9) - 4)) / 4;
+        }
+        fx speed = b->flee ? (b->kind == BEAST_COW ? FX(0.03) : FX(0.09)) : b->kind == BEAST_COW ? FX(0.008) : b->kind == BEAST_HORSE ? FX(0.014) : FX(0.025);
+        if (b->flee) b->flee--;
+        fx mx = b->tx - b->x, my = b->ty - b->y;
+        if (FxAbs(mx) + FxAbs(my) < FX(0.1)) continue;
+        fx sx = mx > speed ? speed : mx < -speed ? -speed : mx, sy = my > speed ? speed : my < -speed ? -speed : my;
+        if (BeastCanWalk(b->x + sx, b->y)) b->x += sx; else b->tx = b->x;
+        if (BeastCanWalk(b->x, b->y + sy)) b->y += sy; else b->ty = b->y;
+        if (sx - sy > FX(0.002)) b->face = 1; else if (sy - sx > FX(0.002)) b->face = -1; // screen direction
+    }
+    if (leader >= 0 && !howled && (h >= 21 || h < 6) && LifeRand() % 600 == 0) {
+        strcpy(arpg_action_log, "NATURE: A wolf howls somewhere nearby.");
+        howled = 1;
+    }
+}
+
+int WorldPropInfo(int i, fx *x, fx *y, int *kind) {
+    if (i < 0 || i >= prop_n) return 0;
+    fx half = props[i].kind == PROP_SHACK ? FX(1.0) : FX(0.5);
+    *x = FxI(props[i].x) + half; *y = FxI(props[i].y) + half; *kind = props[i].kind;
+    return 1;
+}
+
+int WorldBeastInfo(int i, fx *x, fx *y, int *kind, int *face) {
+    for (int k = 0; k < MAX_BEASTS; k++)
+        if (beasts[k].active && i-- == 0) { *x = beasts[k].x; *y = beasts[k].y; *kind = beasts[k].kind; *face = beasts[k].face; return 1; }
+    return 0;
+}
+
+int WorldBridgeInfo(int i, int *row, int *c0, int *c1) {
+    if (i < 0 || i >= bridge_n) return 0;
+    *row = bridge_row[i]; *c0 = bridge_c0[i]; *c1 = bridge_c1[i];
+    return 1;
+}
+
+// ---- top-down drawing ----
+static void Poly(HDC hdc, POINT *p, int n, COLORREF fill) {
+    HBRUSH b = CreateSolidBrush(fill); HPEN pen = CreatePen(PS_SOLID, 1, RGB(30, 22, 15));
+    HGDIOBJ ob = SelectObject(hdc, b), op = SelectObject(hdc, pen);
+    Polygon(hdc, p, n);
+    SelectObject(hdc, ob); SelectObject(hdc, op); DeleteObject(b); DeleteObject(pen);
+}
+static void Ell(HDC hdc, int x0, int y0, int x1, int y1, COLORREF fill) {
+    HBRUSH b = CreateSolidBrush(fill); HPEN pen = CreatePen(PS_SOLID, 1, RGB(30, 22, 15));
+    HGDIOBJ ob = SelectObject(hdc, b), op = SelectObject(hdc, pen);
+    Ellipse(hdc, x0, y0, x1, y1);
+    SelectObject(hdc, ob); SelectObject(hdc, op); DeleteObject(b); DeleteObject(pen);
+}
+static void Line(HDC hdc, int x0, int y0, int x1, int y1, COLORREF col, int w) {
+    HPEN pen = CreatePen(PS_SOLID, w, col); HGDIOBJ op = SelectObject(hdc, pen);
+    MoveToEx(hdc, x0, y0, NULL); LineTo(hdc, x1, y1);
+    SelectObject(hdc, op); DeleteObject(pen);
+}
+static POINT Lerp(POINT a, POINT b, int num, int den) { POINT p = { a.x + (b.x - a.x) * num / den, a.y + (b.y - a.y) * num / den }; return p; }
+
+// A plank deck across the middle of the tile, with a rail on each side.
+void DrawBridgeTile(HDC hdc, int c, int r) {
+    POINT q[4]; TileCorners(c, r, q);
+    POINT a = Lerp(q[0], q[3], 1, 5), b = Lerp(q[1], q[2], 1, 5), cc = Lerp(q[1], q[2], 4, 5), d = Lerp(q[0], q[3], 4, 5);
+    POINT deck[4] = { a, b, cc, d };
+    Poly(hdc, deck, 4, RGB(150, 108, 66));
+    for (int k = 1; k < 4; k++) { POINT u = Lerp(a, b, k, 4), v = Lerp(d, cc, k, 4); Line(hdc, u.x, u.y, v.x, v.y, RGB(95, 65, 40), 1); }
+    int lift = 7;
+    Line(hdc, a.x, a.y, a.x, a.y - lift, RGB(80, 55, 35), 2); Line(hdc, d.x, d.y, d.x, d.y - lift, RGB(80, 55, 35), 2);
+    Line(hdc, a.x, a.y - lift, b.x, b.y - lift, RGB(110, 75, 45), 2);
+    Line(hdc, d.x, d.y - lift, cc.x, cc.y - lift, RGB(110, 75, 45), 2);
+}
+
+static void DrawWell(HDC hdc, int x, int y) { // tumbledown stone well, its roof long gone
+    Ell(hdc, x - 16, y - 8, x + 16, y + 10, RGB(125, 125, 120));
+    Ell(hdc, x - 11, y - 5, x + 11, y + 6, RGB(25, 35, 45));
+    for (int k = 0; k < 5; k++) { int sx = x - 14 + k * 7; Ell(hdc, sx - 3, y + 4 - (k & 1) * 2, sx + 4, y + 9 - (k & 1) * 2, RGB(150, 148, 140)); }
+    Line(hdc, x - 14, y, x - 15, y - 26, RGB(100, 70, 42), 3);  // one post still stands
+    Line(hdc, x + 13, y + 2, x + 22, y - 10, RGB(100, 70, 42), 3); // the other leans
+    Line(hdc, x - 15, y - 26, x - 2, y - 18, RGB(100, 70, 42), 2);  // a snapped crossbar
+    Ell(hdc, x + 18, y + 8, x + 26, y + 13, RGB(130, 130, 125));     // a fallen stone
+}
+
+static void DrawShack(HDC hdc, int x, int y) { // broken-down shack, half its roof caved in
+    COLORREF wall = RGB(120, 92, 62), dark = RGB(80, 60, 40);
+    POINT left[4] = { { x - 30, y }, { x, y + 15 }, { x, y - 13 }, { x - 30, y - 28 } };
+    POINT right[4] = { { x, y + 15 }, { x + 30, y }, { x + 30, y - 18 }, { x, y - 13 } };
+    Poly(hdc, left, 4, wall); Poly(hdc, right, 4, dark);
+    POINT door[4] = { { x + 10, y + 10 }, { x + 19, y + 6 }, { x + 19, y - 9 }, { x + 10, y - 5 } };
+    Poly(hdc, door, 4, RGB(25, 20, 15));
+    for (int k = 1; k < 4; k++) Line(hdc, x - 30 + k * 7, y + k * 4 - 1, x - 30 + k * 7, y - 28 + k * 4 + 6, dark, 1);
+    POINT roof[4] = { { x - 34, y - 26 }, { x - 2, y - 46 }, { x + 4, y - 14 }, { x - 30, y - 30 } }; // the half still up
+    Poly(hdc, roof, 4, RGB(105, 70, 50));
+    POINT fallen[4] = { { x + 6, y - 12 }, { x + 30, y - 18 }, { x + 36, y - 4 }, { x + 12, y + 2 } }; // the half on the floor
+    Poly(hdc, fallen, 4, RGB(90, 62, 45));
+    Line(hdc, x + 30, y + 4, x + 44, y + 12, RGB(130, 95, 60), 3); Line(hdc, x - 36, y + 6, x - 22, y + 14, RGB(130, 95, 60), 3); // loose planks
+}
+
+static void DrawWreckedCart(HDC hdc, int x, int y) { // a cart the bandits tipped and stripped
+    COLORREF wood = RGB(135, 95, 55), dark = RGB(85, 58, 35);
+    POINT bed[4] = { { x - 22, y - 2 }, { x + 10, y - 16 }, { x + 24, y - 6 }, { x - 8, y + 8 } };
+    Poly(hdc, bed, 4, wood);
+    for (int k = 1; k < 4; k++) { POINT u = Lerp(bed[0], bed[1], k, 4), v = Lerp(bed[3], bed[2], k, 4); Line(hdc, u.x, u.y, v.x, v.y, dark, 1); }
+    Line(hdc, x - 22, y - 2, x - 40, y + 6, dark, 3); // the broken shaft
+    Ell(hdc, x - 14, y + 2, x - 2, y + 16, dark);      // the wheel still on
+    Ell(hdc, x - 11, y + 5, x - 5, y + 13, wood);
+    Ell(hdc, x + 18, y + 10, x + 38, y + 18, dark);    // the other lies in the grass
+    Line(hdc, x + 28, y + 10, x + 28, y + 18, wood, 1); Line(hdc, x + 18, y + 14, x + 38, y + 14, wood, 1);
+    POINT crate[4] = { { x - 32, y + 14 }, { x - 22, y + 12 }, { x - 20, y + 20 }, { x - 30, y + 22 } };
+    Poly(hdc, crate, 4, RGB(160, 120, 70));
+    Ell(hdc, x + 2, y + 16, x + 14, y + 24, RGB(200, 185, 140)); // a slashed sack
+}
+
+void DrawLandmarkAtTile(HDC hdc, int c, int r, int sx, int sy) {
+    for (int i = 0; i < prop_n; i++) {
+        if (props[i].x != c || props[i].y != r) continue;
+        int cx = sx, cy = sy + TILE_HEIGHT / 2;
+        if (props[i].kind == PROP_SHACK) cy += TILE_HEIGHT / 2; // centred on its 2x2 block
+        if (props[i].kind == PROP_WELL) DrawWell(hdc, cx, cy);
+        else if (props[i].kind == PROP_SHACK) DrawShack(hdc, cx, cy);
+        else DrawWreckedCart(hdc, cx, cy);
+    }
+}
+
+void DrawWildlife(HDC hdc) {
+    if (inside_home >= 0) return;
+    DWORD now = GetTickCount();
+    for (int i = 0; i < MAX_BEASTS; i++) {
+        Beast *b = &beasts[i];
+        if (!b->active) continue;
+        int x, y, f = b->face; GetIsoCoords(b->x, b->y, &x, &y);
+        if (x < -60 || x > WINDOW_WIDTH + 60 || y < -60 || y > WINDOW_HEIGHT + 60) continue;
+        int moving = FxAbs(b->tx - b->x) + FxAbs(b->ty - b->y) > FX(0.1);
+        int step = moving ? (int)((now / (b->flee ? 60 : 140) + i) % 2) * 2 - 1 : 0;
+        if (b->kind == BEAST_COW) {
+            DrawSoftShadow(hdc, x, y, 16, 5, 70);
+            COLORREF hide = RGB(238, 234, 226), ink = RGB(30, 28, 26);
+            for (int k = 0; k < 4; k++) { int lx = x + (k < 2 ? -9 : 7) + (k & 1) * 3; Line(hdc, lx, y - 8, lx + (k & 1 ? step : -step), y, ink, 2); }
+            Ell(hdc, x - 14, y - 20, x + 14, y - 7, hide);
+            Ell(hdc, x - 8 * f - 4, y - 18, x - 8 * f + 4, y - 12, ink); Ell(hdc, x + 3 * f - 3, y - 15, x + 3 * f + 3, y - 9, ink);
+            Ell(hdc, x + 13 * f - 5, y - 22, x + 13 * f + 5, y - 12, hide);           // head
+            Ell(hdc, x + 16 * f - 3, y - 17, x + 16 * f + 3, y - 12, RGB(220, 160, 150)); // muzzle
+            Line(hdc, x + 11 * f, y - 22, x + 9 * f, y - 26, RGB(220, 210, 180), 1); Line(hdc, x + 15 * f, y - 22, x + 17 * f, y - 26, RGB(220, 210, 180), 1);
+            Line(hdc, x - 14 * f, y - 16, x - 16 * f, y - 8, ink, 1); // tail
+        } else if (b->kind == BEAST_HORSE) {
+            static const COLORREF coat[3] = { RGB(120, 76, 42), RGB(165, 95, 50), RGB(150, 145, 140) };
+            COLORREF hide = coat[i % 3], mane = RGB(45, 32, 22);
+            DrawSoftShadow(hdc, x, y, 18, 5, 70);
+            for (int k = 0; k < 4; k++) { int lx = x + (k < 2 ? -11 : 9) + (k & 1) * 3; Line(hdc, lx, y - 12, lx + (k & 1 ? step : -step) * 2, y, mane, 2); }
+            Ell(hdc, x - 15, y - 26, x + 15, y - 12, hide);
+            POINT neck[4] = { { x + 8 * f, y - 22 }, { x + 14 * f, y - 36 }, { x + 19 * f, y - 33 }, { x + 15 * f, y - 18 } };
+            Poly(hdc, neck, 4, hide);
+            POINT head[4] = { { x + 13 * f, y - 38 }, { x + 26 * f, y - 30 }, { x + 24 * f, y - 26 }, { x + 15 * f, y - 31 } };
+            Poly(hdc, head, 4, hide);
+            Line(hdc, x + 9 * f, y - 24, x + 14 * f, y - 37, mane, 2);  // mane
+            Line(hdc, x - 15 * f, y - 22, x - 19 * f, y - 10, mane, 3); // tail
+        } else {
+            COLORREF fur = RGB(118, 118, 124), dark = RGB(60, 60, 66);
+            DrawSoftShadow(hdc, x, y, 13, 4, 70);
+            for (int k = 0; k < 4; k++) { int lx = x + (k < 2 ? -8 : 6) + (k & 1) * 2; Line(hdc, lx, y - 7, lx + (k & 1 ? step : -step) * 2, y, dark, 2); }
+            Ell(hdc, x - 11, y - 15, x + 11, y - 6, fur);
+            POINT head[3] = { { x + 8 * f, y - 18 }, { x + 20 * f, y - 12 }, { x + 9 * f, y - 9 } };
+            Poly(hdc, head, 3, fur);
+            POINT ear[3] = { { x + 9 * f, y - 17 }, { x + 10 * f, y - 23 }, { x + 13 * f, y - 16 } };
+            Poly(hdc, ear, 3, dark);
+            Line(hdc, x - 10 * f, y - 12, x - 19 * f, y - 7, fur, 3); // tail held low
+        }
+    }
+}

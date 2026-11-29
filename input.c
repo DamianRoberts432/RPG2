@@ -350,6 +350,8 @@ void ProcessGamepadInput(void) {
             if (GetAsyncKeyState('1') & 0x8000) { opt_xp_mult += FX(0.5); if (opt_xp_mult > FxI(3)) opt_xp_mult = FX(0.5); last_tab_kb = GetTickCount(); }
             if (GetAsyncKeyState('2') & 0x8000) { opt_loot_mult += FX(0.5); if (opt_loot_mult > FxI(3)) opt_loot_mult = FX(0.5); last_tab_kb = GetTickCount(); }
             if (GetAsyncKeyState('3') & 0x8000) { opt_day_night_speed += FX(0.5); if (opt_day_night_speed > FxI(3)) opt_day_night_speed = FX(0.5); last_tab_kb = GetTickCount(); }
+            if (GetAsyncKeyState('4') & 0x8000) { ToggleSfx(); last_tab_kb = GetTickCount(); }
+            if (GetAsyncKeyState('5') & 0x8000) { ToggleMusic(); last_tab_kb = GetTickCount(); }
             if (GetAsyncKeyState('9') & 0x8000) { RequestDeleteSave(); last_tab_kb = GetTickCount(); }
         }
     }

@@ -6,6 +6,9 @@ enum { SFX_STEP_GRASS, SFX_STEP_STONE, SFX_STEP_SAND, SFX_STEP_SNOW, SFX_STEP_WO
        SFX_SWING, SFX_COUNT };
 
 void SoundInit(void);
+void ToggleSfx(void);
+void ToggleMusic(void);
+extern int sfx_enabled, music_enabled; // saved in sound.cfg next to the game
 void SoundUpdate(void);
 void PlaySfx(int id);
 
