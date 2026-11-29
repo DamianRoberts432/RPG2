@@ -104,6 +104,41 @@ int SeaNeedsBoat(int gx, int gy) {
     return B(gx, gy) == BIOME_OCEAN || TreasureIsleIndex(gx, gy) >= 0;
 }
 
+// Biomes form regions: a few majority passes over the rolled world grow large
+// patches, strip one-screen sandwiches (forest, desert, forest) and keep sand
+// out of forests, mountains and water, with grassland or prairie between.
+static int Smoothable(int b) {
+    return b == BIOME_FOREST || b == BIOME_PRAIRIE || b == BIOME_GRASSLANDS || b == BIOME_DESERT ||
+           b == BIOME_TUNDRA || b == BIOME_MOUNTAIN || b == BIOME_SWAMP;
+}
+static int NextToBiome(uint8_t m[WG][WG], int x, int y, int b) {
+    return (y > 0 && m[y - 1][x] == b + 1) || (y < WG - 1 && m[y + 1][x] == b + 1) || (x > 0 && m[y][x - 1] == b + 1) || (x < WG - 1 && m[y][x + 1] == b + 1);
+}
+static void SmoothBiomes(uint8_t m[WG][WG]) { // m holds biome + 1
+    static uint8_t t[WG][WG];
+    for (int pass = 0; pass < 4; pass++) {
+        memcpy(t, m, sizeof(t));
+        for (int y = 1; y < WG - 1; y++) for (int x = 1; x < WG - 1; x++) {
+            int b = t[y][x] - 1, cnt[16] = { 0 }, best = b;
+            if (!Smoothable(b)) continue;
+            for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++)
+                if ((i || j) && Smoothable(t[y + j][x + i] - 1)) cnt[t[y + j][x + i] - 1]++;
+            for (int k = 0; k < 16; k++) if (cnt[k] > cnt[best]) best = k;
+            if (best != b && cnt[best] >= 4) m[y][x] = (uint8_t)(best + 1);
+            int l = t[y][x - 1], r = t[y][x + 1], u = t[y - 1][x], d = t[y + 1][x];
+            if (l == r && l != t[y][x] && Smoothable(l - 1)) m[y][x] = (uint8_t)l;
+            else if (u == d && u != t[y][x] && Smoothable(u - 1)) m[y][x] = (uint8_t)u;
+        }
+    }
+    for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++)
+        if (m[y][x] == BIOME_DESERT + 1 && (NextToBiome(m, x, y, BIOME_FOREST) || NextToBiome(m, x, y, BIOME_MOUNTAIN) ||
+            NextToBiome(m, x, y, BIOME_SWAMP) || NextToBiome(m, x, y, BIOME_TUNDRA) || NextToBiome(m, x, y, BIOME_OCEAN) ||
+            NextToBiome(m, x, y, BIOME_LAKE) || NextToBiome(m, x, y, BIOME_RIVER)))
+            m[y][x] = BIOME_GRASSLANDS + 1;
+    for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) // an oasis needs desert round it
+        if (m[y][x] == BIOME_OASIS + 1 && !NextToBiome(m, x, y, BIOME_DESERT)) m[y][x] = BIOME_PRAIRIE + 1;
+}
+
 void GenerateWholeWorld(uint32_t seed) {
     static uint8_t keep[WG][WG];
     memcpy(keep, visited_biomes, sizeof(keep));
@@ -112,6 +147,7 @@ void GenerateWholeWorld(uint32_t seed) {
     // Roll every cell in reading order with the same neighbour rules the
     // explorer used, then put back what the hero has already seen.
     for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) visited_biomes[y][x] = (uint8_t)(PickBiomeForScreen(x, y) + 1);
+    SmoothBiomes(visited_biomes);
     for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) world_biome[y][x] = (uint8_t)(keep[y][x] ? keep[y][x] - 1 : visited_biomes[y][x] - 1);
     memcpy(visited_biomes, keep, sizeof(keep));
     memset(world_site, 0, sizeof(world_site));
