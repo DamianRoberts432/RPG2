@@ -1,4 +1,5 @@
 #include "game.h"
+#include "procmath.h"
 #include "render_world.h"
 #include <wininet.h>
 
@@ -375,6 +376,8 @@ void UpdateSeasonAndWeather(void) {
 
 int IsDeciduousTree(int tile_seed) {
     int seed = tile_seed + current_screen_index * 31;
+    if (current_biome == BIOME_FOREST && !in_cave) // whole groves of one kind: pine stands and leafy stands
+        return ValueNoise2(FxI(tile_seed % MAP_SIZE) / 9, FxI(tile_seed / MAP_SIZE) / 9, (uint32_t)current_screen_index * 131u + 7u) > FX(0.1);
     return ((seed % 3) + 3) % 3 == 0;
 }
 

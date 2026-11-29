@@ -260,8 +260,8 @@ static void DrawDeciduousCanopy(HDC hdc, int sx, int sy, int tile_seed) {
 // What each tree tile grows into, shared by the tree, its giant crown and its shadow
 // so they always agree.
 enum { TREE_PINE, TREE_SAPLING, TREE_LEAFY, TREE_BARE, TREE_WILLOW };
-static int IsWillowTree(int tile_seed) { // weeping willows grow by water
-    if (!IsDeciduousTree(tile_seed) || tile_seed % 3 != 0 || current_biome == BIOME_TUNDRA) return 0;
+int IsWillowTree(int tile_seed) { // weeping willows: two trees in three within 2 tiles of water (not in snow or sand)
+    if (in_cave || current_biome == BIOME_TUNDRA || current_biome == BIOME_DESERT || (unsigned)RainHash(tile_seed * 13 + current_screen_index) % 3u == 0) return 0;
     int tr = tile_seed / MAP_SIZE, tc = tile_seed % MAP_SIZE;
     for (int r = tr - 2; r <= tr + 2; r++) for (int c = tc - 2; c <= tc + 2; c++)
         if (r >= 0 && c >= 0 && r < MAP_SIZE && c < MAP_SIZE && VISUAL_MAP[r][c] == 12) return 1;
@@ -272,7 +272,8 @@ static fx SaplingGrowth(int tile_seed) { // young pines grow from half size to f
     return world_tick >= full_at ? FxI(1) : FX(0.5) + FxMul(FX(0.4), FxDiv(world_tick, full_at));
 }
 static int TreeKind(int tile_seed) {
-    if (IsDeciduousTree(tile_seed)) return IsWillowTree(tile_seed) ? TREE_WILLOW : current_season == SEASON_WINTER ? TREE_BARE : TREE_LEAFY;
+    if (IsWillowTree(tile_seed)) return TREE_WILLOW;
+    if (IsDeciduousTree(tile_seed)) return current_season == SEASON_WINTER ? TREE_BARE : TREE_LEAFY;
     return tile_seed % 2 != 0 && SaplingGrowth(tile_seed) < FxI(1) ? TREE_SAPLING : TREE_PINE;
 }
 
@@ -281,7 +282,7 @@ int IsBigTree(int tile_seed) {
     int kind = TreeKind(tile_seed);
     if (kind == TREE_SAPLING || kind == TREE_WILLOW) return 0; // young trees and willows never carry a giant crown
     int h = abs(RainHash(tile_seed * 7919 + 17)) % 100;
-    if (current_biome == BIOME_FOREST) return h < 22;
+    if (current_biome == BIOME_FOREST) return h < 10;
     return (current_biome == BIOME_GRASSLANDS || current_biome == BIOME_SWAMP || current_biome == BIOME_OASIS) && h < 6;
 }
 
