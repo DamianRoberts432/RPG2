@@ -409,7 +409,7 @@ void GenerateProceduralScreen(int index) {
     if (current_biome != BIOME_CAVE && current_biome != BIOME_CASTLE &&
         grid_r >= 0 && grid_r < META_GRID_SIZE && grid_c >= 0 && grid_c < META_GRID_SIZE) {
         uint8_t was = visited_biomes[grid_r][grid_c];
-        visited_biomes[grid_r][grid_c] = (uint8_t)((current_biome + 1) | (was ? was & VISIT_SMOOTHED : current_biome != WorldRawBiomeAt(grid_c, grid_r) && WorldRawBiomeAt(grid_c, grid_r) >= 0 ? VISIT_SMOOTHED : 0));
+        visited_biomes[grid_r][grid_c] = (uint8_t)((current_biome + 1) | (was ? was & VISIT_SMOOTHED : current_biome != WorldUnsmoothedBiomeAt(grid_c, grid_r) && WorldUnsmoothedBiomeAt(grid_c, grid_r) >= 0 ? VISIT_SMOOTHED : 0));
     }
     // Re-seed from the cell and its biome: the biome picker only rolls on a
     // first visit, so without this a revisit would draw different tiles than

@@ -6,7 +6,7 @@
 #define MAX_TOWNS 12
 uint32_t world_seed = 0;
 int elysium_gx = WG / 2, elysium_gy = WG / 2, elysium_theme = 0, village_dwarves = 0;
-static uint8_t world_raw[WG][WG], world_biome[WG][WG], world_site[WG][WG], world_road[WG][WG];
+static uint8_t world_raw[WG][WG], world_pre[WG][WG], world_biome[WG][WG], world_site[WG][WG], world_road[WG][WG];
 static int world_ready = 0, town_x[MAX_TOWNS], town_y[MAX_TOWNS], town_n = 0;
 
 static int In(int x, int y) { return x >= 0 && y >= 0 && x < WG && y < WG; }
@@ -195,6 +195,7 @@ void GenerateWholeWorld(uint32_t seed) {
     static uint8_t sm[WG][WG], lock[WG][WG];
     for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) {
         if (keep[y][x]) world_biome[y][x] = (uint8_t)((keep[y][x] & 0x7F) - 1);
+        world_pre[y][x] = world_biome[y][x];
         sm[y][x] = (uint8_t)(world_biome[y][x] + 1);
         lock[y][x] = keep[y][x] || world_site[y][x];
     }
@@ -204,7 +205,7 @@ void GenerateWholeWorld(uint32_t seed) {
     srand((unsigned)GetTickCount());
 }
 
-int WorldRawBiomeAt(int gx, int gy) { return world_ready && In(gx, gy) ? world_raw[gy][gx] : -1; }
+int WorldUnsmoothedBiomeAt(int gx, int gy) { return world_ready && In(gx, gy) ? world_pre[gy][gx] : -1; }
 int WorldBiomeAt(int gx, int gy) { return world_ready && In(gx, gy) ? world_biome[gy][gx] : (int)PickBiomeForScreen(gx, gy); }
 int WorldSiteAt(int gx, int gy) { return world_ready && In(gx, gy) ? world_site[gy][gx] : SITE_NONE; }
 int WorldIsTown(int gx, int gy) { int s = WorldSiteAt(gx, gy); return s == SITE_TOWN || s == SITE_ELYSIUM; }
