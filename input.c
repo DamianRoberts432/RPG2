@@ -331,7 +331,9 @@ void ProcessGamepadInput(void) {
             int l = (GetAsyncKeyState(VK_LEFT) & 0x8000) != 0, r = (GetAsyncKeyState(VK_RIGHT) & 0x8000) != 0;
             int t = (GetAsyncKeyState('T') & 0x8000) != 0;
             int a = (GetAsyncKeyState(VK_DELETE) & 0x8000) != 0 || (GetAsyncKeyState('4') & 0x8000) != 0;
-            if (u || d || l || r || t || a) { AdvJournalInput(u, d, l, r, t, a); last_tab_kb = GetTickCount(); }
+            static int abandon_key; // abandoning needs two separate presses, never one held key
+            int a_press = a && !abandon_key; abandon_key = a;
+            if (u || d || l || r || t || a_press) { AdvJournalInput(u, d, l, r, t, a_press); last_tab_kb = GetTickCount(); }
         }
         if (current_menu_tab == 0 && (GetAsyncKeyState('P') & 0x8000)) { stat_assign_mode = !stat_assign_mode; last_tab_kb = GetTickCount(); }
         if (current_menu_tab == 0 && stat_assign_mode) {
