@@ -173,7 +173,7 @@ void ClaimCaveTreasureAndExit(void) {
 int GetVisitedBiomeAt(int gx, int gy) {
     if (gx < 0 || gx >= META_GRID_SIZE || gy < 0 || gy >= META_GRID_SIZE) return -1;
     uint8_t v = visited_biomes[gy][gx];
-    return v == 0 ? -1 : (int)(v - 1);
+    return v == 0 ? -1 : (int)((v & 0x7F) - 1);
 }
 
 // Direction-aware, adjacency-respecting biome picker for a *new* overworld
@@ -407,7 +407,8 @@ void GenerateProceduralScreen(int index) {
     // (or read back out of) the overworld's visited-biome memory.
     if (current_biome != BIOME_CAVE && current_biome != BIOME_CASTLE &&
         grid_r >= 0 && grid_r < META_GRID_SIZE && grid_c >= 0 && grid_c < META_GRID_SIZE) {
-        visited_biomes[grid_r][grid_c] = (uint8_t)(current_biome + 1);
+        uint8_t was = visited_biomes[grid_r][grid_c];
+        visited_biomes[grid_r][grid_c] = (uint8_t)((current_biome + 1) | (was ? was & VISIT_SMOOTHED : current_biome != WorldRawBiomeAt(grid_c, grid_r) && WorldRawBiomeAt(grid_c, grid_r) >= 0 ? VISIT_SMOOTHED : 0));
     }
     // Re-seed from the cell and its biome: the biome picker only rolls on a
     // first visit, so without this a revisit would draw different tiles than

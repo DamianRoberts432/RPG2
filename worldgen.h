@@ -8,6 +8,8 @@ extern uint32_t world_seed;
 extern int elysium_gx, elysium_gy, elysium_theme, village_dwarves;
 void GenerateWholeWorld(uint32_t seed);
 int WorldBiomeAt(int gx, int gy);
+int WorldRawBiomeAt(int gx, int gy);
+#define VISIT_SMOOTHED 0x80 // visited_biomes flag: smoothing changed this screen from its rolled biome
 int WorldSiteAt(int gx, int gy);
 int WorldIsTown(int gx, int gy);
 int WorldRoadBits(int gx, int gy); // 1 north, 2 east, 4 south, 8 west
