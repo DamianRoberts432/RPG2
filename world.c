@@ -1,4 +1,5 @@
 #include "game.h"
+#include "procmath.h"
 
 VillageLight village_lights[MAX_VILLAGE_LIGHTS];
 int village_light_count = 0;
@@ -172,7 +173,7 @@ void ClaimCaveTreasureAndExit(void) {
 int GetVisitedBiomeAt(int gx, int gy) {
     if (gx < 0 || gx >= META_GRID_SIZE || gy < 0 || gy >= META_GRID_SIZE) return -1;
     uint8_t v = visited_biomes[gy][gx];
-    return v == 0 ? -1 : (int)(v - 1);
+    return v == 0 ? -1 : (int)((v & 0x7F) - 1);
 }
 
 // Direction-aware, adjacency-respecting biome picker for a *new* overworld
@@ -406,7 +407,8 @@ void GenerateProceduralScreen(int index) {
     // (or read back out of) the overworld's visited-biome memory.
     if (current_biome != BIOME_CAVE && current_biome != BIOME_CASTLE &&
         grid_r >= 0 && grid_r < META_GRID_SIZE && grid_c >= 0 && grid_c < META_GRID_SIZE) {
-        visited_biomes[grid_r][grid_c] = (uint8_t)(current_biome + 1);
+        uint8_t was = visited_biomes[grid_r][grid_c];
+        visited_biomes[grid_r][grid_c] = (uint8_t)((current_biome + 1) | (was ? was & VISIT_SMOOTHED : current_biome != WorldUnsmoothedBiomeAt(grid_c, grid_r) && WorldUnsmoothedBiomeAt(grid_c, grid_r) >= 0 ? VISIT_SMOOTHED : 0));
     }
     // Re-seed from the cell and its biome: the biome picker only rolls on a
     // first visit, so without this a revisit would draw different tiles than
@@ -436,9 +438,12 @@ void GenerateProceduralScreen(int index) {
                 else if (noise < 27) VISUAL_MAP[r][c] = 11;
                 else if (noise < 33) VISUAL_MAP[r][c] = 8;
             } else if (current_biome == BIOME_FOREST) {
-                if (noise < 24) VISUAL_MAP[r][c] = 11; // open woodland: room to walk between the trees
-                else if (noise < 31) VISUAL_MAP[r][c] = 2;
-                else if (noise < 37) VISUAL_MAP[r][c] = 8;
+                // Trees stand in groves (low-frequency noise) with open glades between,
+                // plus the odd lone tree: about one tile in nine overall.
+                int grove = ValueNoise2(FxI(c) / 7, FxI(r) / 7, (uint32_t)index * 977u) > FX(0.3);
+                if (grove ? noise < 30 : noise < 3) VISUAL_MAP[r][c] = 11;
+                else if (noise >= 90 && noise < 93) VISUAL_MAP[r][c] = 2;
+                else if (noise >= 93 && noise < 96) VISUAL_MAP[r][c] = 8;
             } else if (current_biome == BIOME_DESERT) {
                 VISUAL_MAP[r][c] = 4;
                 if (noise < 6) VISUAL_MAP[r][c] = 7;
@@ -453,11 +458,12 @@ void GenerateProceduralScreen(int index) {
             } else if (current_biome == BIOME_LAKE) {
                 if (r == 0 || r == MAP_SIZE - 1 || c == 0 || c == MAP_SIZE - 1) VISUAL_MAP[r][c] = 0; // visible shore ring
                 else if (r > 10 + MAP_MID && r < 22 + MAP_MID && c > 10 + MAP_MID && c < 22 + MAP_MID) VISUAL_MAP[r][c] = 12;
-                else if (noise < 10) VISUAL_MAP[r][c] = 11;
+                else if (noise < (r > 7 + MAP_MID && r < 25 + MAP_MID && c > 7 + MAP_MID && c < 25 + MAP_MID ? 30 : 10)) VISUAL_MAP[r][c] = 11; // trees crowd the shore
             } else if (current_biome == BIOME_RIVER) {
                 int band = (MAP_SIZE / 2) + FxTrunc(FxSinTurn(FxTurn64((int64_t)index * FX_ONE + FxBits(FxI(r) * 3 / 10))) * 3);
                 if (c >= band - 2 && c <= band + 2) VISUAL_MAP[r][c] = 12;
                 else if (c == band - 3 || c == band + 3) VISUAL_MAP[r][c] = 0; // visible shore buffer
+                else if (abs(c - band) <= 5 && noise < 18) VISUAL_MAP[r][c] = 11; // a line of trees along each bank
                 else if (noise < 8) VISUAL_MAP[r][c] = 2;
             } else if (ShapeSeaTile(r, c, noise)) {
             } else if (current_biome == BIOME_BEACH || current_biome == BIOME_OCEAN) {

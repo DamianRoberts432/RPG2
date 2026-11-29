@@ -6,7 +6,7 @@
 #define MAX_TOWNS 12
 uint32_t world_seed = 0;
 int elysium_gx = WG / 2, elysium_gy = WG / 2, elysium_theme = 0, village_dwarves = 0;
-static uint8_t world_biome[WG][WG], world_site[WG][WG], world_road[WG][WG];
+static uint8_t world_raw[WG][WG], world_pre[WG][WG], world_biome[WG][WG], world_site[WG][WG], world_road[WG][WG];
 static int world_ready = 0, town_x[MAX_TOWNS], town_y[MAX_TOWNS], town_n = 0;
 
 static int In(int x, int y) { return x >= 0 && y >= 0 && x < WG && y < WG; }
@@ -104,15 +104,56 @@ int SeaNeedsBoat(int gx, int gy) {
     return B(gx, gy) == BIOME_OCEAN || TreasureIsleIndex(gx, gy) >= 0;
 }
 
+// Biomes form regions: a few majority passes over the rolled world grow large
+// patches, strip one-screen sandwiches (forest, desert, forest) and keep sand
+// out of forests, mountains and water, with grassland or prairie between.
+static int Smoothable(int b) {
+    return b == BIOME_FOREST || b == BIOME_PRAIRIE || b == BIOME_GRASSLANDS || b == BIOME_DESERT ||
+           b == BIOME_TUNDRA || b == BIOME_MOUNTAIN || b == BIOME_SWAMP;
+}
+static int NextToBiome(uint8_t m[WG][WG], int x, int y, int b) {
+    return (y > 0 && m[y - 1][x] == b + 1) || (y < WG - 1 && m[y + 1][x] == b + 1) || (x > 0 && m[y][x - 1] == b + 1) || (x < WG - 1 && m[y][x + 1] == b + 1);
+}
+static void SmoothBiomes(uint8_t m[WG][WG], uint8_t lock[WG][WG]) { // m holds biome + 1; locked cells never change
+    static uint8_t t[WG][WG];
+    for (int pass = 0; pass < 4; pass++) {
+        memcpy(t, m, sizeof(t));
+        for (int y = 1; y < WG - 1; y++) for (int x = 1; x < WG - 1; x++) {
+            int b = t[y][x] - 1, cnt[16] = { 0 }, best = b;
+            if (lock[y][x] || !Smoothable(b)) continue;
+            for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++)
+                if ((i || j) && Smoothable(t[y + j][x + i] - 1)) cnt[t[y + j][x + i] - 1]++;
+            for (int k = 0; k < 16; k++) if (cnt[k] > cnt[best]) best = k;
+            if (best != b && cnt[best] >= 4) m[y][x] = (uint8_t)(best + 1);
+            int l = t[y][x - 1], r = t[y][x + 1], u = t[y - 1][x], d = t[y + 1][x];
+            if (l == r && l != t[y][x] && Smoothable(l - 1)) m[y][x] = (uint8_t)l;
+            else if (u == d && u != t[y][x] && Smoothable(u - 1)) m[y][x] = (uint8_t)u;
+        }
+    }
+    for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++)
+        if (!lock[y][x] && m[y][x] == BIOME_DESERT + 1 && (NextToBiome(m, x, y, BIOME_FOREST) || NextToBiome(m, x, y, BIOME_MOUNTAIN) ||
+            NextToBiome(m, x, y, BIOME_SWAMP) || NextToBiome(m, x, y, BIOME_TUNDRA) || NextToBiome(m, x, y, BIOME_OCEAN) ||
+            NextToBiome(m, x, y, BIOME_LAKE) || NextToBiome(m, x, y, BIOME_RIVER)))
+            m[y][x] = BIOME_GRASSLANDS + 1;
+    for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) { // sand that must stay gets a grass margin instead
+        int v = m[y][x] - 1;
+        if (!lock[y][x] && (v == BIOME_FOREST || v == BIOME_MOUNTAIN || v == BIOME_SWAMP || v == BIOME_TUNDRA) && NextToBiome(m, x, y, BIOME_DESERT))
+            m[y][x] = BIOME_GRASSLANDS + 1;
+    }
+    for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) // an oasis needs desert round it
+        if (!lock[y][x] && m[y][x] == BIOME_OASIS + 1 && !NextToBiome(m, x, y, BIOME_DESERT)) m[y][x] = BIOME_PRAIRIE + 1;
+}
+
 void GenerateWholeWorld(uint32_t seed) {
     static uint8_t keep[WG][WG];
     memcpy(keep, visited_biomes, sizeof(keep));
     memset(visited_biomes, 0, sizeof(keep));
     srand(seed);
     // Roll every cell in reading order with the same neighbour rules the
-    // explorer used, then put back what the hero has already seen.
+    // explorer used, then put back what the hero has already seen. Sites are
+    // placed on the rolled biome wherever smoothing changed a seen screen.
     for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) visited_biomes[y][x] = (uint8_t)(PickBiomeForScreen(x, y) + 1);
-    for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) world_biome[y][x] = (uint8_t)(keep[y][x] ? keep[y][x] - 1 : visited_biomes[y][x] - 1);
+    for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) { world_raw[y][x] = (uint8_t)(visited_biomes[y][x] - 1); world_biome[y][x] = (uint8_t)(keep[y][x] & VISIT_SMOOTHED || !keep[y][x] ? world_raw[y][x] : (keep[y][x] & 0x7F) - 1); }
     memcpy(visited_biomes, keep, sizeof(keep));
     memset(world_site, 0, sizeof(world_site));
     memset(world_road, 0, sizeof(world_road));
@@ -149,10 +190,22 @@ void GenerateWholeWorld(uint32_t seed) {
         if (bj < 0) break;
         Highway(bi, bj); linked[bj] = 1;
     }
+    // Smooth last, around sites and seen screens, so a seed's towns and roads
+    // stay where older saves put them.
+    static uint8_t sm[WG][WG], lock[WG][WG];
+    for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) {
+        if (keep[y][x]) world_biome[y][x] = (uint8_t)((keep[y][x] & 0x7F) - 1);
+        world_pre[y][x] = world_biome[y][x];
+        sm[y][x] = (uint8_t)(world_biome[y][x] + 1);
+        lock[y][x] = keep[y][x] || world_site[y][x];
+    }
+    SmoothBiomes(sm, lock);
+    for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) world_biome[y][x] = (uint8_t)(sm[y][x] - 1);
     world_ready = 1;
     srand((unsigned)GetTickCount());
 }
 
+int WorldUnsmoothedBiomeAt(int gx, int gy) { return world_ready && In(gx, gy) ? world_pre[gy][gx] : -1; }
 int WorldBiomeAt(int gx, int gy) { return world_ready && In(gx, gy) ? world_biome[gy][gx] : (int)PickBiomeForScreen(gx, gy); }
 int WorldSiteAt(int gx, int gy) { return world_ready && In(gx, gy) ? world_site[gy][gx] : SITE_NONE; }
 int WorldIsTown(int gx, int gy) { int s = WorldSiteAt(gx, gy); return s == SITE_TOWN || s == SITE_ELYSIUM; }

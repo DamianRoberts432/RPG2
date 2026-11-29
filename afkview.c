@@ -1011,6 +1011,13 @@ static void TreeMesh(const FpThing *t) {
     fx h = FX(0.85) + FxI(s * 29 % 30) / 100, rot = (s % 7) * FX(0.4), W = FX(1.0);
     if (IsBigTree(s)) { h = FxMul(h, FX(1.9)); W = FX(1.6); } // old giants: their crowns close over part of the sky
     Prism(x, y, FX(0.0), FxMul(FX(0.46), h), FxMul(FX(0.09), W), FxMul(FX(0.075), W), 5, rot, RGB(110, 75, 45));
+    if (IsWillowTree(s)) { // weeping willow, as in play: a low wide dome, open underneath like hanging strands
+        COLORREF leaf = snow ? RGB(200, 208, 214) : current_season == SEASON_WINTER ? RGB(120, 104, 78) : RGB(85, 135, 55);
+        fx cz[5] = { FxMul(FX(0.12), h), FxMul(FX(0.55), h), FxMul(FX(0.95), h), FxMul(FX(1.15), h), FxMul(FX(1.25), h) };
+        fx cr[5] = { FxMul(FX(0.66), W), FxMul(FX(0.72), W), FxMul(FX(0.6), W), FxMul(FX(0.34), W), FX(0.0) };
+        Lathe(x, y, cz, cr, 5, 8, rot, 0, 1, leaf);
+        return;
+    }
     if (IsDeciduousTree(s)) { // round broadleaf, the same trees as in play
         { fx sw = FxMul((FX(0.02) + FX(0.01) * abs(wind_dir)), FxSin(Tk(GetTickCount(), 1300) + s * FX(0.7))); x += sw; y += FxMul(sw, FX(0.4)); } // crown sways, trunk stays
         COLORREF leaf = snow ? RGB(205, 215, 225) : current_season == SEASON_FALL ? (s % 2 ? RGB(210, 120, 40) : RGB(220, 175, 50)) : RGB(80, 160, 60);

@@ -145,6 +145,7 @@ int NpcActivity(int i);
 int NpcAtWork(int i);
 void NoteBarrelBroken(fx x, fx y);
 int IsBigTree(int tile_seed);
+int IsWillowTree(int tile_seed);
 void DrawBigCrown(HDC hdc, int sx, int sy, int tile_seed);
 extern const char *sex_names[], *beard_names[], *eye_names[], *hair_names[];
 void CycleCreationField(int field, int dir);
