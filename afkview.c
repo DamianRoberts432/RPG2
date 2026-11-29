@@ -1250,7 +1250,7 @@ static int FarFirst(const void *a, const void *b) {
 // butterflies before trees and rocks, with a long look up at the sky now and then.
 static void UpdateGaze(int fresh) {
     static DWORD gaze_until; static int gaze_n; static fx target_yaw, target_pitch;
-    static const int interest[10] = { 10, 6, 18, 50, 40, 32, 45, 95, 60, 30 };
+    static const int interest[FP_BRIDGE + 1] = { 10, 6, 18, 50, 40, 32, 45, 95, 60, 30, 12, 15, 35, 30, 25, 35, 55, 25 };
     DWORD now = GetTickCount();
     if (fresh) {
         yaw = FxAtan2((facing_y), (facing_x)); // look the way the hero faces, diagonals included
