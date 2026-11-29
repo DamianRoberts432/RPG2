@@ -69,7 +69,7 @@ static void AddHerd(int kind, int n) {
     for (int i = start; i < start + n && i < MAX_BEASTS; i++) {
         Beast *b = &beasts[i];
         b->kind = kind; b->active = 1; b->flee = 0;
-        b->x = FxI(cx) + FX(0.5) + FxI((int)(LifeRand() % 5) - 2); b->y = FxI(cy) + FX(0.5) + FxI((int)(LifeRand() % 5) - 2);
+        b->x = FxI(cx) + FX(0.5) + FxI((int)(LifeRand() % 3) - 1); b->y = FxI(cy) + FX(0.5) + FxI((int)(LifeRand() % 3) - 1); // inside the open 3x3
         b->tx = b->x; b->ty = b->y; b->timer = (int)(LifeRand() % 120); b->face = LifeRand() & 1 ? 1 : -1;
     }
 }
