@@ -147,7 +147,6 @@ void GenerateWholeWorld(uint32_t seed) {
     // Roll every cell in reading order with the same neighbour rules the
     // explorer used, then put back what the hero has already seen.
     for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) visited_biomes[y][x] = (uint8_t)(PickBiomeForScreen(x, y) + 1);
-    SmoothBiomes(visited_biomes);
     for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) world_biome[y][x] = (uint8_t)(keep[y][x] ? keep[y][x] - 1 : visited_biomes[y][x] - 1);
     memcpy(visited_biomes, keep, sizeof(keep));
     memset(world_site, 0, sizeof(world_site));
@@ -185,6 +184,12 @@ void GenerateWholeWorld(uint32_t seed) {
         if (bj < 0) break;
         Highway(bi, bj); linked[bj] = 1;
     }
+    // Smooth last, around sites and seen screens, so a seed's towns and roads
+    // stay where older saves put them.
+    static uint8_t sm[WG][WG];
+    for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) sm[y][x] = (uint8_t)(world_biome[y][x] + 1);
+    SmoothBiomes(sm);
+    for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) if (!keep[y][x] && !world_site[y][x]) world_biome[y][x] = (uint8_t)(sm[y][x] - 1);
     world_ready = 1;
     srand((unsigned)GetTickCount());
 }
