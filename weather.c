@@ -386,6 +386,7 @@ int IsDeciduousTree(int tile_seed) {
 int TreeHasApples(int tile_seed) {
     int seed = tile_seed + current_screen_index * 31;
     if ((seed % 150 + 150) % 150 != 0) return 0;
+    if (!IsDeciduousTree(tile_seed) || IsWillowTree(tile_seed)) return 0;
     return current_season == SEASON_SUMMER || current_season == SEASON_FALL;
 }
 
