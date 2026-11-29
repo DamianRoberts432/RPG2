@@ -1,5 +1,6 @@
 #include "game.h"
 #include "procmath.h"
+#include "worldlife.h"
 
 VillageLight village_lights[MAX_VILLAGE_LIGHTS];
 int village_light_count = 0;
@@ -584,6 +585,7 @@ void GenerateProceduralScreen(int index) {
     BuildHills();
     RecordCurrentScreenOnMap();
     SaveSaveFileToDisk();
+    SpawnWorldLife();
 }
 
 // Daily routines: villagers sweep, work a furrow, fetch water or stop by a

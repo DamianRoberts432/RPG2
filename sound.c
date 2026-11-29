@@ -50,7 +50,17 @@ static int LoadWav(const char *path, unsigned char *out, int cap) {
     return n;
 }
 
+int sfx_enabled = 1, music_enabled = 1;
+
+static void SaveSoundSettings(void) {
+    FILE *f = fopen("sound.cfg", "w");
+    if (f) { fprintf(f, "%d %d %c", sfx_enabled, music_enabled, 10); fclose(f); }
+}
+void ToggleSfx(void) { sfx_enabled = !sfx_enabled; SaveSoundSettings(); }
+void ToggleMusic(void) { music_enabled = !music_enabled; SaveSoundSettings(); }
+
 void SoundInit(void) {
+    { FILE *f = fopen("sound.cfg", "r"); int s, m; if (f) { if (fscanf(f, "%d %d", &s, &m) == 2) { sfx_enabled = s != 0; music_enabled = m != 0; } fclose(f); } }
     char path[MAX_PATH];
     for (int i = 0; i < SFX_COUNT; i++) {
         snprintf(path, sizeof(path), "sounds/%s.wav", sfx_files[i]);
@@ -75,6 +85,7 @@ void SoundInit(void) {
 }
 
 void PlaySfx(int id) {
+    if (!sfx_enabled) return;
     if (id < 0 || id >= SFX_COUNT || sfx_len[id] <= 0) return;
     int slot = 0;
     for (int v = 0; v < SFX_VOICES; v++) {

@@ -1,4 +1,5 @@
 #include "game.h"
+#include "worldlife.h"
 
 static void PenLine(HDC hdc, int w, COLORREF c, int x1, int y1, int x2, int y2);
 
@@ -326,9 +327,15 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
     SelectObject(hdc, old);
 }
 
-// A Horse carries the hero anywhere outdoors on dry land.
+// Afloat: on open water outdoors, not walking a bridge deck.
+static int HeroAfloat(void) {
+    int c = FxTrunc(player_x), r = FxTrunc(player_y);
+    return !in_cave && inside_home < 0 && VISUAL_MAP[r][c] == 12 && !BridgeAt(c, r);
+}
+
+// A Horse carries the hero anywhere outdoors on dry land or a bridge.
 int HeroMounted(void) {
-    return HasInventoryItem("Horse") && !in_cave && inside_home < 0 && VISUAL_MAP[FxTrunc(player_y)][FxTrunc(player_x)] != 12;
+    return HasInventoryItem("Horse") && !in_cave && inside_home < 0 && !HeroAfloat();
 }
 
 // The horse under a mounted hero: legs trotting, body, neck and head toward the side they face, tail behind.
@@ -356,7 +363,7 @@ void DrawHeroAsset(HDC hdc) {
     if (hero_hop_frame > 0) sy -= FxTrunc(HeroHopHeight()); // hop arc (double jump climbs higher)
     if (HeroMounted()) { DrawHeroHorse(hdc, sx, sy); sy -= 24; } // in the saddle
     DrawHeroAssetEx(hdc, sx, sy, FxI(1));
-    if (!in_cave && inside_home < 0 && VISUAL_MAP[FxTrunc(player_y)][FxTrunc(player_x)] == 12) {
+    if (HeroAfloat()) {
         GetIsoCoords(player_x, player_y, &sx, &sy);
         DrawHeroBoat(hdc, sx, sy);
     }

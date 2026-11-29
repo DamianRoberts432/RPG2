@@ -1,0 +1,19 @@
+#ifndef WORLDLIFE_H
+#define WORLDLIFE_H
+// Life between the villages: wooden bridges over rivers, ruins (old wells and
+// broken-down shacks), carts wrecked by bandits, and herds of cattle, wild
+// horses and wolf packs. Fixed-size arrays, rebuilt from the screen's own hash.
+void SpawnWorldLife(void);
+void UpdateWildlife(void);
+int LandmarkBlocksAt(int x, int y);
+int BridgeAt(int x, int y);
+void DrawBridgeTile(HDC hdc, int c, int r);
+void DrawLandmarkAtTile(HDC hdc, int c, int r, int sx, int sy);
+void DrawWildlife(HDC hdc);
+// AFK view: i-th prop / beast. kind: PROP_* or BEAST_*; face: +1 / -1 along x.
+int WorldPropInfo(int i, fx *x, fx *y, int *kind);
+int WorldBeastInfo(int i, fx *x, fx *y, int *kind, int *face);
+int WorldBridgeInfo(int i, int *row, int *c0, int *c1);
+enum { PROP_WELL, PROP_SHACK, PROP_CART };
+enum { BEAST_COW, BEAST_HORSE, BEAST_WOLF };
+#endif

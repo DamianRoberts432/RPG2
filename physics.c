@@ -1,5 +1,6 @@
 #include "game.h"
 
+#include "worldlife.h"
 #define PLAYER_COLLISION_RADIUS FX(0.3)
 #define YETI_AGGRO_RADIUS FxI(3)
 #define YETI_CHARGE_SPEED FX(0.04)
@@ -24,6 +25,8 @@ int TileBlocksPlayer(fx x, fx y) {
     if (inside_home >= 0) return InteriorBlocks(x, y);
     uint8_t t = VISUAL_MAP[FxTrunc(y)][FxTrunc(x)];
     if (VillageBlocksAt(FxTrunc(x), FxTrunc(y))) return 1;
+    if (LandmarkBlocksAt(FxTrunc(x), FxTrunc(y))) return 1;
+    if (t == 12 && BridgeAt(FxTrunc(x), FxTrunc(y))) return 0;
     for (int i = 0; i < 5; i++) { // village homes are solid exactly where they are drawn
         fx hx, hy;
         if (VillageHomeCentre(i, &hx, &hy) && FxAbs(x + HOME_FEET_OFFSET - hx) < HOME_HALF_X - FX(0.15) && FxAbs(y + HOME_FEET_OFFSET - hy) < HOME_HALF_Y - FX(0.15)) return 1;
@@ -67,6 +70,7 @@ void UpdateGamePhysics(void) {
     world_tick = FxWrapAdd(world_tick, FX(0.05)); if (sword_swipe_frame > 0) sword_swipe_frame--;
     if (hero_hop_frame > 0) hero_hop_frame--;
     UpdatePeyote();
+    UpdateWildlife();
     if (ability_visual_frame > 0) ability_visual_frame--;
     if (sleep_fade_frame > 0) {
         sleep_fade_frame++;

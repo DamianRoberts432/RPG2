@@ -310,6 +310,10 @@ void ProcessGamepadInput(void) {
     }
 
     static DWORD last_tab_kb = 0;
+    static int abandon_key, abandon_press; // watched every poll, so a quick second press still counts
+    { int k = (GetAsyncKeyState(VK_DELETE) & 0x8000) != 0 || (GetAsyncKeyState('4') & 0x8000) != 0;
+      if (k && !abandon_key) abandon_press = 1;
+      abandon_key = k; if (!is_menu_open || current_menu_tab != MENU_TAB_QUESTS) abandon_press = 0; } // only a press made on Quests
     if (is_menu_open && (GetTickCount() - last_tab_kb > 200)) {
         if (GetAsyncKeyState('Q') & 0x8000) { current_menu_tab = MenuTabStep(current_menu_tab, -1); last_tab_kb = GetTickCount(); }
         if (GetAsyncKeyState('E') & 0x8000) { current_menu_tab = MenuTabStep(current_menu_tab, 1); last_tab_kb = GetTickCount(); }
@@ -330,8 +334,7 @@ void ProcessGamepadInput(void) {
             int u = (GetAsyncKeyState(VK_UP) & 0x8000) != 0, d = (GetAsyncKeyState(VK_DOWN) & 0x8000) != 0;
             int l = (GetAsyncKeyState(VK_LEFT) & 0x8000) != 0, r = (GetAsyncKeyState(VK_RIGHT) & 0x8000) != 0;
             int t = (GetAsyncKeyState('T') & 0x8000) != 0;
-            int a = (GetAsyncKeyState(VK_DELETE) & 0x8000) != 0 || (GetAsyncKeyState('4') & 0x8000) != 0;
-            if (u || d || l || r || t || a) { AdvJournalInput(u, d, l, r, t, a); last_tab_kb = GetTickCount(); }
+            if (u || d || l || r || t || abandon_press) { AdvJournalInput(u, d, l, r, t, abandon_press); last_tab_kb = GetTickCount(); }
         }
         if (current_menu_tab == 0 && (GetAsyncKeyState('P') & 0x8000)) { stat_assign_mode = !stat_assign_mode; last_tab_kb = GetTickCount(); }
         if (current_menu_tab == 0 && stat_assign_mode) {
@@ -350,8 +353,14 @@ void ProcessGamepadInput(void) {
             if (GetAsyncKeyState('1') & 0x8000) { opt_xp_mult += FX(0.5); if (opt_xp_mult > FxI(3)) opt_xp_mult = FX(0.5); last_tab_kb = GetTickCount(); }
             if (GetAsyncKeyState('2') & 0x8000) { opt_loot_mult += FX(0.5); if (opt_loot_mult > FxI(3)) opt_loot_mult = FX(0.5); last_tab_kb = GetTickCount(); }
             if (GetAsyncKeyState('3') & 0x8000) { opt_day_night_speed += FX(0.5); if (opt_day_night_speed > FxI(3)) opt_day_night_speed = FX(0.5); last_tab_kb = GetTickCount(); }
+            static int sfx_key, music_key; // toggle once per press, not on key repeat
+            int k4 = (GetAsyncKeyState('4') & 0x8000) != 0, k5 = (GetAsyncKeyState('5') & 0x8000) != 0;
+            if (k4 && !sfx_key) ToggleSfx();
+            if (k5 && !music_key) ToggleMusic();
+            sfx_key = k4; music_key = k5;
             if (GetAsyncKeyState('9') & 0x8000) { RequestDeleteSave(); last_tab_kb = GetTickCount(); }
         }
+        abandon_press = 0; // a press is used once, on whichever tab sees it
     }
 
     static DWORD last_menu_kb = 0;
