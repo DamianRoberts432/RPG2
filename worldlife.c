@@ -9,6 +9,7 @@
 #define MAX_PROPS 4
 #define MAX_BRIDGES 2
 #define MAX_BEASTS 8
+#define MAX_ARCHES 2
 
 typedef struct { int x, y, kind; } WorldProp;
 typedef struct { fx x, y, tx, ty; int kind, timer, active, face, flee; } Beast;
@@ -17,6 +18,7 @@ static WorldProp props[MAX_PROPS];
 static int prop_n;
 static int bridge_row[MAX_BRIDGES], bridge_c0[MAX_BRIDGES], bridge_c1[MAX_BRIDGES], bridge_n;
 static Beast beasts[MAX_BEASTS];
+static int arch_row[MAX_ARCHES], arch_c0[MAX_ARCHES], arch_c1[MAX_ARCHES], arch_elven[MAX_ARCHES], arch_n;
 static unsigned life_seed;
 static int howled;
 
@@ -67,6 +69,16 @@ static void AddBridge(int row) {
     bridge_row[bridge_n] = row; bridge_c0[bridge_n] = c0; bridge_c1[bridge_n] = c1; bridge_n++;
 }
 
+// A stone arch along a row: pillars at cc - 3 and cc + 3 and a 5-tile way under
+// it, with the ground round it cleared of rocks and trees.
+static void AddArch(int row, int cc, int elven) {
+    int c0 = cc - 3, c1 = cc + 3;
+    if (arch_n >= MAX_ARCHES || row < 6 || row > MAP_SIZE - 8 || c0 < 4 || c1 > MAP_SIZE - 5) return;
+    for (int r = row - 3; r <= row + 4; r++) for (int c = c0 - 1; c <= c1 + 1; c++) if (VISUAL_MAP[r][c] == 12) return;
+    for (int r = row - 3; r <= row + 4; r++) for (int c = c0 - 1; c <= c1 + 1; c++) if (VISUAL_MAP[r][c] == 1 || VISUAL_MAP[r][c] == 11 || VISUAL_MAP[r][c] == 3) VISUAL_MAP[r][c] = 0;
+    arch_row[arch_n] = row; arch_c0[arch_n] = c0; arch_c1[arch_n] = c1; arch_elven[arch_n] = elven; arch_n++;
+}
+
 static void AddHerd(int kind, int n) {
     int cx, cy, start = 0;
     while (start < MAX_BEASTS && beasts[start].active) start++;
@@ -80,7 +92,7 @@ static void AddHerd(int kind, int n) {
 }
 
 void SpawnWorldLife(void) {
-    prop_n = 0; bridge_n = 0; howled = 0;
+    prop_n = 0; bridge_n = 0; arch_n = 0; howled = 0;
     for (int i = 0; i < MAX_BEASTS; i++) beasts[i].active = 0;
     life_seed = (unsigned)current_screen_index * 2654435761u + 4099u;
     if (in_cave || current_biome == BIOME_CAVE || current_biome == BIOME_CASTLE || current_screen_index >= 20000) return;
@@ -88,6 +100,9 @@ void SpawnWorldLife(void) {
     int night = h >= 21 || h < 6;
     int site = WorldSiteAt(screen_grid_x, screen_grid_y), road = WorldRoadBits(screen_grid_x, screen_grid_y);
     if (current_biome == BIOME_RIVER) { AddBridge(MAP_SIZE / 3 + (int)(LifeRand() % 6)); AddBridge(2 * MAP_SIZE / 3 + (int)(LifeRand() % 6)); }
+    if (site == SITE_ELF) AddArch(27 + MAP_MID, 15 + MAP_MID, 1); // over the way into the village
+    else if (current_biome == BIOME_MOUNTAIN && site == SITE_NONE && !MountainIsPeak(current_screen_index) && LifeRand() % 2)
+        AddArch(22 + (int)(LifeRand() % 20), 20 + (int)(LifeRand() % 24), 0); // a stone bridge over the pass
     if (current_biome == BIOME_OCEAN || (current_biome == BIOME_LAKE && LifeRand() % 2)) return;
     if (site == SITE_NONE) {
         if (LifeRand() % 4 == 0) AddProp(LifeRand() % 2 ? PROP_WELL : PROP_SHACK, 10 + (int)(LifeRand() % (MAP_SIZE - 20)), 10 + (int)(LifeRand() % (MAP_SIZE - 20)));
@@ -120,6 +135,7 @@ int BridgeAt(int x, int y) {
 }
 
 int LandmarkBlocksAt(int x, int y) {
+    for (int i = 0; i < arch_n; i++) if (y == arch_row[i] && (x == arch_c0[i] || x == arch_c1[i])) return 1; // arch pillars
     for (int i = 0; i < prop_n; i++) {
         int w = props[i].kind == PROP_SHACK ? 1 : 0; // shacks fill 2x2 tiles
         if (x >= props[i].x && x <= props[i].x + w && y >= props[i].y && y <= props[i].y + w) return 1;
@@ -348,4 +364,71 @@ void DrawWildlife(HDC hdc) {
             Line(hdc, x - 10 * f, y - 12, x - 19 * f, y - 7, fur, 3); // tail held low
         }
     }
+}
+
+// Stone arch bridges: a deck on two pillars, high enough to walk under. They
+// span mountain passes, and an elven village has a pale one over its way in.
+// The deck is drawn after everything on the ground, so whatever passes under
+// it, the hero included, goes into its shade and behind it.
+static int Overpass(int i, int *row, int *c0, int *c1, int *elven) {
+    if (i < 0 || i >= arch_n) return 0;
+    *row = arch_row[i]; *c0 = arch_c0[i]; *c1 = arch_c1[i]; *elven = arch_elven[i];
+    return 1;
+}
+
+static POINT Flat(fx x, fx y, int h, int ref) { // a point on a level deck, ignoring the rolling ground
+    POINT p = { FxTrunc((x - y) * (TILE_WIDTH / 2)) - cam_x + WINDOW_WIDTH / 2, FxTrunc((x + y) * (TILE_HEIGHT / 2)) - cam_y + WINDOW_HEIGHT / 2 - ref - h };
+    return p;
+}
+
+void DrawOverpasses(HDC hdc) {
+    if (in_cave || inside_home >= 0) return;
+    int row, c0, c1, elf;
+    for (int i = 0; Overpass(i, &row, &c0, &c1, &elf); i++) {
+        const int H = 60, T = 12;
+        int ref = HillAt(FxI(c0 + c1 + 1) / 2, FxI(row) + FX(0.5));
+        COLORREF top = elf ? RGB(214, 216, 204) : RGB(160, 154, 144), front = elf ? RGB(192, 194, 182) : RGB(124, 118, 110);
+        COLORREF side = elf ? RGB(160, 164, 152) : RGB(96, 92, 86), trim = elf ? RGB(84, 150, 132) : RGB(176, 170, 160);
+        fx R = FxI(row), R1 = FxI(row + 1), X0 = FxI(c0), X1 = FxI(c1 + 1);
+        for (int c = c0 + 1; c < c1; c++) { // shade on the ground beneath
+            int sx, sy; GetIsoCoords(FxI(c) + FX(0.5), R + FX(0.5), &sx, &sy);
+            DrawSoftShadow(hdc, sx, sy, 40, 20, 110);
+        }
+        for (int k = 0; k < 2; k++) { // the pillars
+            fx p = FxI(k ? c1 : c0), q = p + FxI(1);
+            POINT f[4] = { Flat(p, R1, -8, ref), Flat(q, R1, -8, ref), Flat(q, R1, H, ref), Flat(p, R1, H, ref) };
+            POINT s[4] = { Flat(q, R, -8, ref), Flat(q, R1, -8, ref), Flat(q, R1, H, ref), Flat(q, R, H, ref) };
+            Poly(hdc, s, 4, side); Poly(hdc, f, 4, front);
+        }
+        POINT rs[4] = { Flat(X1, R, H, ref), Flat(X1, R1, H, ref), Flat(X1, R1, H + T, ref), Flat(X1, R, H + T, ref) };
+        POINT tp[4] = { Flat(X0, R, H + T, ref), Flat(X1, R, H + T, ref), Flat(X1, R1, H + T, ref), Flat(X0, R1, H + T, ref) };
+        POINT bp[4] = { Flat(X0, R, H + T, ref), Flat(X1, R, H + T, ref), Flat(X1, R, H + T + 6, ref), Flat(X0, R, H + T + 6, ref) };
+        POINT fs[4] = { Flat(X0, R1, H, ref), Flat(X1, R1, H, ref), Flat(X1, R1, H + T, ref), Flat(X0, R1, H + T, ref) };
+        POINT sp[11]; int n = 0; // the face under the deck, cut away in an arch between the pillars
+        fx a0 = FxI(c0 + 1), a1 = FxI(c1);
+        sp[n++] = Flat(a0, R1, H, ref); sp[n++] = Flat(a1, R1, H, ref);
+        for (int k = 8; k >= 0; k--) sp[n++] = Flat(a0 + (a1 - a0) * k / 8, R1, H - 24 + FxTrunc(18 * FxSin(FX(3.14159) * k / 8)), ref);
+        POINT fp[4] = { Flat(X0, R1, H + T, ref), Flat(X1, R1, H + T, ref), Flat(X1, R1, H + T + 6, ref), Flat(X0, R1, H + T + 6, ref) };
+        Poly(hdc, rs, 4, side); Poly(hdc, tp, 4, top); Poly(hdc, bp, 4, side);
+        Poly(hdc, fs, 4, front); Poly(hdc, sp, n, front); Poly(hdc, fp, 4, trim);
+    }
+}
+
+// How far (x, y) is from the nearest way under something overhead: an arch's
+// opening or a village gate in its wall. FX_MAX when there is none.
+fx OverheadDistance(fx x, fx y) {
+    fx best = FX_MAX;
+    int row, c0, c1, elf;
+    for (int i = 0; Overpass(i, &row, &c0, &c1, &elf); i++) {
+        fx lo = FxI(c0 + 1), hi = FxI(c1), dx = x < lo ? lo - x : x > hi ? x - hi : FxI(0), d = FxLen(dx, y - (FxI(row) + FX(0.5)));
+        if (d < best) best = d;
+    }
+    if (!in_cave && VillageStageHere() >= 3) { // the gates in the middle of each wall
+        static const int gx[4] = { 15, 15, 5, 25 }, gy[4] = { 6, 24, 15, 15 };
+        for (int k = 0; k < 4; k++) {
+            fx d = FxLen(x - (FxI(gx[k] + MAP_MID) + FX(0.5)), y - (FxI(gy[k] + MAP_MID) + FX(0.5)));
+            if (d < best) best = d;
+        }
+    }
+    return best;
 }

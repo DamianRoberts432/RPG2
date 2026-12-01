@@ -3,9 +3,9 @@
 #include "fixed.h"
 // Whole-world generation: every biome, town, village and highway is laid out
 // from world_seed when the game starts, so the map is fixed for that world.
-enum { SITE_NONE, SITE_VILLAGE, SITE_TOWN, SITE_ELYSIUM, SITE_DWARF };
+enum { SITE_NONE, SITE_VILLAGE, SITE_TOWN, SITE_ELYSIUM, SITE_DWARF, SITE_ELF };
 extern uint32_t world_seed;
-extern int elysium_gx, elysium_gy, elysium_theme, village_dwarves;
+extern int elysium_gx, elysium_gy, elysium_theme, village_dwarves, village_elves;
 void GenerateWholeWorld(uint32_t seed);
 int WorldBiomeAt(int gx, int gy);
 int WorldUnsmoothedBiomeAt(int gx, int gy); // biome before SmoothBiomes, after seas are carved

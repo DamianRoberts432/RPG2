@@ -151,8 +151,8 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
             
             } // one fixed 60 Hz game step
             cam_x = FxTrunc((player_x - player_y) * (TILE_WIDTH / 2)); cam_y = FxTrunc((player_x + player_y) * (TILE_HEIGHT / 2)) - HillAt(player_x, player_y);
-            fx view_zoom = UpdateAfkCamera(AnyPlayerInput() || MouseBusy() || is_menu_open || vendor_menu_open || town_menu ||
-                                              is_character_creation || sleep_fade_frame > 0 || inside_home >= 0);
+            int busy_view = MouseBusy() || is_menu_open || vendor_menu_open || town_menu || is_character_creation || sleep_fade_frame > 0 || inside_home >= 0;
+            fx view_zoom = UpdateAfkCamera(AnyPlayerInput() || busy_view, HeroMoveInput() || busy_view);
                 view_zoom += DoorwayCamera();
         SoundUpdate();
         LockOnUpdate();
@@ -314,7 +314,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                 }
                 DrawCampfires(memHDC); DrawVillageLights(memHDC); DrawChests(memHDC); DrawCacheDiggers(memHDC); DrawBarrels(memHDC); DrawBedroll(memHDC); DrawGroundLoot(memHDC); DrawDroppedItems(memHDC); DrawDebrisTwigs(memHDC); DrawSummonedZombie(memHDC);
                 DrawFlyingArrow(memHDC); DrawFlyingSpear(memHDC); DrawFlyingSpell(memHDC); DrawClassAbilityFX(memHDC); DrawButterflies(memHDC); DrawBloodMistFX(memHDC);
-                DrawEnvironmentalCritters(memHDC); DrawWildlife(memHDC); DrawFamiliar(memHDC); DrawFishing(memHDC); DrawMerchantStoreFront(memHDC); DrawVillage(memHDC); DrawNightDarkness(memHDC); DrawNightEyes(memHDC);
+                DrawEnvironmentalCritters(memHDC); DrawWildlife(memHDC); DrawFamiliar(memHDC); DrawFishing(memHDC); DrawMerchantStoreFront(memHDC); DrawVillage(memHDC); DrawOverpasses(memHDC); DrawNightDarkness(memHDC); DrawNightEyes(memHDC);
                 DrawLockOnMarker(memHDC); DrawWeatherEffects(memHDC); DrawSolitaireSunMoonBeam(memHDC);
                 ApplyCameraZoom(memHDC, view_zoom);
                 DrawAfkView(memHDC);

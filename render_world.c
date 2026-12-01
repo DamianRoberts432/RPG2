@@ -1,4 +1,5 @@
 #include "game.h"
+#include "worldlife.h"
 
 void DrawDroppedItems(HDC hdc) {
     for (int i = 0; i < MAX_DROPPED_ITEMS; i++) {
@@ -893,10 +894,18 @@ static fx afk_amount; // 0..1 while the AFK camera has eased in
 static DWORD afk_idle_ms;
 int AfkViewMs(void) { return afk_amount > FxI(0) ? (int)afk_idle_ms : -1; }
 
-// V / right-stick click steps through the three zoom levels.
+// V / right-stick click steps through the three zoom levels, then into the AFK
+// view through the hero's eyes; walking from there snaps back to Closest.
+static int afk_forced;
+static DWORD afk_forced_at;
 void CycleCameraZoom(void) {
     static const char *names[3] = { "Far", "Closer", "Closest" };
-    zoom_index = (zoom_index + 1) % 3;
+    if (afk_forced) { afk_forced = 0; zoom_index = 0; }
+    else if (zoom_index == 2) {
+        afk_forced = 1; afk_forced_at = GetTickCount() - 2500; // starts part-way into the ease, so it doesn't feel slow
+        strcpy(arpg_action_log, "VIEW: Through the hero's eyes. Walk to come back.");
+        return;
+    } else zoom_index++;
     sprintf(arpg_action_log, "VIEW: %s zoom.", names[zoom_index]);
 }
 void ApplyCameraZoom(HDC hdc, fx zoom) {
@@ -915,11 +924,12 @@ void ApplyCameraZoom(HDC hdc, fx zoom) {
 // Shifts cam_x/cam_y for this frame and returns the zoom to draw with.
 #define AFK_DELAY_MS 45000
 #define AFK_EASE_MS 4000
-fx UpdateAfkCamera(int input_active) {
+fx UpdateAfkCamera(int input_active, int moving) {
     static DWORD last_input = 0;
     DWORD now = GetTickCount();
     if (input_active || last_input == 0) last_input = now;
-    DWORD idle = now - last_input;
+    if (afk_forced && moving) { afk_forced = 0; zoom_index = 2; last_input = now; } // walking snaps back to Closest
+    DWORD idle = afk_forced ? AFK_DELAY_MS + (now - afk_forced_at) : now - last_input;
     if (idle < AFK_DELAY_MS) { afk_amount = FxI(0); return CAMERA_ZOOM; }
     fx t = idle - AFK_DELAY_MS >= AFK_EASE_MS ? FxI(1) : FxI(idle - AFK_DELAY_MS) / AFK_EASE_MS;
     if (t > FxI(1)) t = FxI(1);
@@ -1196,30 +1206,23 @@ void DrawCanopyShadows(HDC hdc) {
     AlphaBlend(hdc, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, layer, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, bf);
 }
 
-// Doorways and archways: walking up to a cottage door, the camera eases in and
-// pans ahead along the hero's heading so it sits just behind them, then glides
-// back to the normal isometric view once they're through. Returns extra zoom.
+// Passing under something overhead (a village gate in its wall or a stone arch
+// bridge) the camera eases in a little and leans ahead along the hero's heading,
+// then glides back once they're through. House doors and cave mouths leave the
+// camera alone. Shifts cam_x/cam_y; returns extra zoom.
 fx DoorwayCamera(void) {
     static fx amt = FxI(0);
     fx target = FxI(0);
     if (!AfkViewActive() && !is_menu_open && inside_home < 0 && !in_cave) {
-        for (int i = 0; i < 4; i++) {
-            fx hx, hy;
-            if (!VillageHomeCentre(i, &hx, &hy)) continue;
-            fx dx = player_x - hx, dy = player_y - (hy + HOME_HALF_Y), d = FxLen(dx, dy);
-            if (d < FX(2.4) && FxI(1) - FxDiv(d, FX(2.4)) > target) target = FxI(1) - FxDiv(d, FX(2.4));
-        }
-        if (torch_gate_x >= 0) { // cave mouths count as archways too
-            fx dx = player_x - (FxI(torch_gate_x) + FX(0.5)), dy = player_y - (FxI(torch_gate_y) + FX(0.5)), d = FxLen(dx, dy);
-            if (d < FX(2.4) && FxI(1) - FxDiv(d, FX(2.4)) > target) target = FxI(1) - FxDiv(d, FX(2.4));
-        }
+        fx d = OverheadDistance(player_x, player_y);
+        if (d < FX(2.0)) target = FxI(1) - FxDiv(d, FX(2.0));
     }
-    amt += FxMul(target - amt, FX(0.08));
+    amt += FxMul(target - amt, FX(0.06));
     if (amt < FX(0.002)) { amt = FxI(0); return FxI(0); }
     fx s = FxMul(FxMul(amt, amt), FxI(3) - 2 * amt);
-    cam_x += FxTrunc(FxMul(FxMul((facing_x - facing_y) * (TILE_WIDTH / 2), FX(1.2)), s));
-    cam_y += FxTrunc(FxMul(FxMul((facing_x + facing_y) * (TILE_HEIGHT / 2), FX(1.2)), s)) - FxTrunc(10 * s);
-    return FxMul(FX(0.55), s);
+    cam_x += FxTrunc(FxMul(FxMul((facing_x - facing_y) * (TILE_WIDTH / 2), FX(0.6)), s));
+    cam_y += FxTrunc(FxMul(FxMul((facing_x + facing_y) * (TILE_HEIGHT / 2), FX(0.6)), s));
+    return FxMul(FX(0.3), s);
 }
 
 // A soft see-through shadow pool: dark in the middle, fading out to the edge.

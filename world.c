@@ -24,11 +24,15 @@ void GenerateVillageNPCs(void) {
     village_light_count = 0;
     int is_market = current_biome == BIOME_CASTLE;
     // Fewer settlements: only about one Prairie screen in three holds a village.
+    static const char *elf_greetings[3] = { "Elf: The stone bridge is older than any king below.", "Elf: Walk softly, the mountain is listening.", "Elf: Few find this valley. Fewer leave it unchanged." };
     static const char *dwarf_greetings[3] = { "Dwarf: Mind your head, the hold was cut for us.", "Dwarf: Good stone in these hills. Good ale too.", "Dwarf: Elves? Hmph. Welcome anyway, traveler." };
     int site = in_cave || current_screen_index >= 20000 ? (in_cave && cave_is_hold ? SITE_DWARF : SITE_NONE) : WorldSiteAt(screen_grid_x, screen_grid_y);
     if (site == SITE_DWARF && !in_cave) site = SITE_NONE; // dwarf holds lie in the cave below, not on the slopes
     village_dwarves = site == SITE_DWARF;
-    if (!is_market && site != SITE_VILLAGE && site != SITE_DWARF) return;
+    village_elves = site == SITE_ELF && in_cave == 0;
+    if (!is_market && site != SITE_VILLAGE && site != SITE_DWARF && site != SITE_ELF) return;
+    if (village_elves) // a level green in the valley: the loose rocks are cleared, the pines stay
+        for (int r = 6 + MAP_MID; r <= 24 + MAP_MID; r++) for (int c = 5 + MAP_MID; c <= 25 + MAP_MID; c++) if (VISUAL_MAP[r][c] == 1 || VISUAL_MAP[r][c] == 3) VISUAL_MAP[r][c] = 0;
     if (in_cave) { // a great hall cut into the rock, with four pillars
         static const int pr[4] = { 9, 9, 21, 21 }, pc[4] = { 7, 23, 7, 23 };
         for (int r = 8 + MAP_MID; r <= 22 + MAP_MID; r++) for (int c = 6 + MAP_MID; c <= 24 + MAP_MID; c++) VISUAL_MAP[r][c] = 0;
@@ -66,7 +70,7 @@ void GenerateVillageNPCs(void) {
         for (int i = 0; i < 4; i++) {
             fx nx = village_x[i] + FxI(shift) + ((i & 1) ? FxI(1) : -FxI(1)), ny = village_y[i] + FxI(2);
             village_npcs[i] = (NPCEntity){ nx, ny, nx, ny, 0, i * 17, FACE_DOWN,
-                village_dwarves ? dwarf_greetings[(current_screen_index + i) % 3] : villager_greetings[(current_screen_index + i) % 3], 100 + (i * 17) % 80 };
+                village_dwarves ? dwarf_greetings[(current_screen_index + i) % 3] : village_elves ? elf_greetings[(current_screen_index + i) % 3] : villager_greetings[(current_screen_index + i) % 3], 100 + (i * 17) % 80 };
         }
         village_npc_count = 4;
         if (in_cave) { // every hold has its forge

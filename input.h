@@ -6,5 +6,6 @@
 void ProcessGamepadInput(void);
 void RequestDeleteSave(void);
 int AnyPlayerInput(void);
+int HeroMoveInput(void);
 
 #endif // INPUT_H

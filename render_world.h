@@ -22,7 +22,7 @@ int RainHash(int value);
 void FillWindowAlpha(HDC hdc, COLORREF color, int alpha);
 void ApplyCameraZoom(HDC hdc, fx zoom);
 void DrawShoreFoam(HDC hdc, int c, int r, int sx, int sy);
-fx UpdateAfkCamera(int input_active);
+fx UpdateAfkCamera(int input_active, int moving);
 void CycleCameraZoom(void);
 int AfkViewMs(void);
 void FillRectAlpha(HDC hdc, int x, int y, int w, int h, COLORREF color, int alpha);

@@ -15,7 +15,7 @@ int VillageHomeCentre(int i, fx *x, fx *y) {
         *x = FxI(tx[i] + MAP_MID + shifted[i] * ((current_screen_index % 3) - 1)) + FX(0.5); *y = FxI(ty[i] + MAP_MID) + FX(0.5);
         return 1;
     }
-    if (i < 0 || i >= 4 || in_cave || current_biome != BIOME_PRAIRIE || village_npc_count == 0 || VillageStageHere() < 1) return 0;
+    if (i < 0 || i >= 4 || in_cave || village_npc_count == 0 || (village_elves ? current_biome != BIOME_MOUNTAIN : current_biome != BIOME_PRAIRIE || VillageStageHere() < 1)) return 0;
     *x = FxI(hx[i] + MAP_MID + (current_screen_index % 3) - 1) + FX(0.5); *y = FxI(hy[i] + MAP_MID) + FX(0.5);
     return 1;
 }
