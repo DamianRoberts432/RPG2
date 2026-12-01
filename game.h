@@ -48,6 +48,7 @@ extern int merch_item_count;
 // the ability can be used again.
 #define FACING_CONE_DOT_THRESHOLD FX(0.25)
 #define MELEE_SWING_STAMINA FxI(5) // every swing tires the hero; heavy weapons cost more
+#define MELEE_DELAY_MS        210 // least time between sword swings
 #define SPELL_COOLDOWN_MS     1500
 #define BACKSTEP_COOLDOWN_MS  2000
 #define SNEAK_COOLDOWN_MS     5000

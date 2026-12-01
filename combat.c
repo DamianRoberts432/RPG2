@@ -164,15 +164,15 @@ void PerformMeleeAttack(void) {
     player_stamina -= stamina_cost;
     if (player_stamina < FxI(0)) player_stamina = FxI(0);
     stamina_rest_timer = 0;
-    sword_swipe_frame = drained ? 12 : (weapon && weapon->attack_speed_mult < FxI(1)) ? 9 : 6;
+    sword_swipe_frame = drained ? 14 : (weapon && weapon->attack_speed_mult < FxI(1)) ? 10 : 7;
     sword_swipe_len = sword_swipe_frame;
     MeleeHitDesertPlant();
     SelectTargetEnemy();
     fx m_dist = DistanceToEnemy();
     int spear = active_weapon == WEAPON_SPEAR;
-    // Sword/axe 3-hit combo: swings within 0.8 s chain overhead -> side sweep (wide arc) -> thrust (long reach, 1.5x).
+    // Sword/axe 3-hit combo: swings within 0.95 s chain overhead -> side sweep (wide arc) -> thrust (long reach, 1.5x).
     static DWORD last_swing = 0; DWORD now_swing = GetTickCount();
-    melee_combo_step = (!spear && now_swing - last_swing < 800) ? (melee_combo_step + 1) % 3 : 0;
+    melee_combo_step = (!spear && now_swing - last_swing < 950) ? (melee_combo_step + 1) % 3 : 0;
     last_swing = now_swing;
     fx reach = spear ? SPEAR_REACH : melee_combo_step == 2 ? FX(2.4) : FX(1.8);
     int facing_ok = spear ? IsFacingEnemyWithin(SPEAR_THRUST_DOT) : melee_combo_step == 1 ? IsFacingEnemyWithin(-FX(0.2)) :
@@ -777,7 +777,7 @@ void EnemyAttackHero(int e) {
     }
     if (d2 > FX(1.25 * 1.25) || hero_hop_frame > 0 || (int)(now - next_hit[e]) < 0) return;
     int big = IS_MYTHIC_MONSTER(active_monster);
-    next_hit[e] = now + (big ? 1800 : 1400) + rand() % 600;
+    next_hit[e] = now + (big ? 2050 : 1600) + rand() % 600;
     fx dmg = big ? FxI(5) : FxI(2);
     if (active_monster == MONSTER_ZOMBIE) { hero_held_until = now + 550; strcpy(arpg_action_log, "ZOMBIE: It grabs you and bites!"); }
     else if (active_monster == MONSTER_BIGFOOT || active_monster == MONSTER_YETI) strcpy(arpg_action_log, "A huge arm swats you!");

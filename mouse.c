@@ -152,7 +152,7 @@ void UpdateMouseInput(fx *dx, fx *dy) {
     fx ddx = tx - player_x, ddy = ty - player_y, d = FxLen(ddx, ddy);
     player_facing = FxAbs(ddx) > FxAbs(ddy) ? (ddx < 0 ? FACE_LEFT : FACE_RIGHT) : (ddy < 0 ? FACE_UP : FACE_DOWN);
     if (target_enemy >= 0 && d < FX(1.5)) { // walked up to it: keep swinging until it falls
-        if (GetTickCount() - last_mouse_attack > 250) { PerformMeleeAttack(); last_mouse_attack = GetTickCount(); }
+        if (GetTickCount() - last_mouse_attack > 290) { PerformMeleeAttack(); last_mouse_attack = GetTickCount(); }
         return;
     }
     if (walk_interact && d < FX(1.1)) { walk_active = 0; walk_interact = 0; HandleContextInteract(); return; }
