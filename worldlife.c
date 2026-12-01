@@ -192,13 +192,13 @@ int WorldBridgeInfo(int i, int *row, int *c0, int *c1) {
 
 // ---- top-down drawing ----
 static void Poly(HDC hdc, POINT *p, int n, COLORREF fill) {
-    HBRUSH b = CreateSolidBrush(fill); HPEN pen = CreatePen(PS_SOLID, 1, RGB(30, 22, 15));
+    HBRUSH b = CreateSolidBrush(fill); HPEN pen = InkPen(RGB(30, 22, 15));
     HGDIOBJ ob = SelectObject(hdc, b), op = SelectObject(hdc, pen);
     Polygon(hdc, p, n);
     SelectObject(hdc, ob); SelectObject(hdc, op); DeleteObject(b); DeleteObject(pen);
 }
 static void Ell(HDC hdc, int x0, int y0, int x1, int y1, COLORREF fill) {
-    HBRUSH b = CreateSolidBrush(fill); HPEN pen = CreatePen(PS_SOLID, 1, RGB(30, 22, 15));
+    HBRUSH b = CreateSolidBrush(fill); HPEN pen = InkPen(RGB(30, 22, 15));
     HGDIOBJ ob = SelectObject(hdc, b), op = SelectObject(hdc, pen);
     Ellipse(hdc, x0, y0, x1, y1);
     SelectObject(hdc, ob); SelectObject(hdc, op); DeleteObject(b); DeleteObject(pen);

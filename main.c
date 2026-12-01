@@ -22,6 +22,39 @@ static void PresentFrame(HWND hwnd, HDC hdc, HDC frame) {
     StretchBlt(hdc, 0, 0, cr.right, cr.bottom, frame, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, SRCCOPY);
 }
 
+// The frame is a 32-bit DIB made once: GDI fills polygons and blends see-through
+// layers into it much faster than into a screen-format bitmap.
+static HBITMAP FrameBitmap(HDC hdc) {
+    BITMAPINFO bi = { { sizeof(BITMAPINFOHEADER), WINDOW_WIDTH, -WINDOW_HEIGHT, 1, 32, BI_RGB, 0, 0, 0, 0, 0 } };
+    void *bits = NULL; HBITMAP b = CreateDIBSection(hdc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+    return b ? b : CreateCompatibleBitmap(hdc, WINDOW_WIDTH, WINDOW_HEIGHT);
+}
+
+// The game advances in fixed 60 Hz steps, the speed everything is tuned for,
+// however long a frame takes to draw: a slow frame runs extra steps (up to 4)
+// instead of slowing the game down, and a fast one waits for the next step.
+// Sleep is made 1 ms accurate; with the default ~16 ms timer Sleep(16) took 31 ms.
+static int FrameSteps(void) {
+    static LARGE_INTEGER freq, next;
+    LARGE_INTEGER now; QueryPerformanceCounter(&now);
+    if (!freq.QuadPart) {
+        QueryPerformanceFrequency(&freq); next = now;
+        HMODULE mm = LoadLibraryA("winmm.dll"); // loaded at run time, like the sound
+        UINT (WINAPI *begin_period)(UINT) = mm ? (UINT (WINAPI *)(UINT))(void *)GetProcAddress(mm, "timeBeginPeriod") : NULL;
+        if (begin_period) begin_period(1);
+    }
+    LONGLONG step = freq.QuadPart / 60;
+    while (now.QuadPart < next.QuadPart) {
+        LONGLONG ms = (next.QuadPart - now.QuadPart) * 1000 / freq.QuadPart;
+        Sleep(ms > 1 ? (DWORD)(ms - 1) : 0);
+        QueryPerformanceCounter(&now);
+    }
+    int n = (int)((now.QuadPart - next.QuadPart) / step) + 1;
+    if (n > 4) { n = 4; next.QuadPart = now.QuadPart + step; } // a long stall (dragging the window) is skipped, not replayed
+    else next.QuadPart += (LONGLONG)n * step;
+    return n;
+}
+
 int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
     WNDCLASS wc = {0}; MSG msg; HBRUSH grass_brush, creation_bg; HPEN clean_null_pen;
     
@@ -51,14 +84,16 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
     InitCardSets();
     IngestUpdates();
     SoundInit();
+    LoadLookSetting();
     InitSeasonAndWeather();
     ApplyClassAndRaceStats(); GenerateProceduralScreen((screens_until_town == 0 ? 30000 : 0) + screen_grid_y * META_GRID_SIZE + screen_grid_x);
 
     while (msg.message != WM_QUIT) {
         if (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessage(&msg); } 
         else {
+            int steps = FrameSteps();
+            for (int step = 0; step < steps; step++) {
             ProcessGamepadInput(); UpdateGamePhysics();
-            
             UpdatePlayerArrow(); UpdateThrownSpear(); AdvTick();
             
             if (!in_cave && (player_x <= FX(0.5) || player_x >= (FxI(MAP_SIZE) - FX(1.5)) || player_y <= FX(0.5) || player_y >= (FxI(MAP_SIZE) - FX(1.5)))) {
@@ -114,13 +149,14 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                 }
             }
             
+            } // one fixed 60 Hz game step
             cam_x = FxTrunc((player_x - player_y) * (TILE_WIDTH / 2)); cam_y = FxTrunc((player_x + player_y) * (TILE_HEIGHT / 2)) - HillAt(player_x, player_y);
             fx view_zoom = UpdateAfkCamera(AnyPlayerInput() || MouseBusy() || is_menu_open || vendor_menu_open || town_menu ||
                                               is_character_creation || sleep_fade_frame > 0 || inside_home >= 0);
                 view_zoom += DoorwayCamera();
         SoundUpdate();
         LockOnUpdate();
-            HDC hdc = GetDC(hwnd); HDC memHDC = CreateCompatibleDC(hdc); HBITMAP memBitmap = CreateCompatibleBitmap(hdc, WINDOW_WIDTH, WINDOW_HEIGHT); SelectObject(memHDC, memBitmap);
+            HDC hdc = GetDC(hwnd); HDC memHDC = CreateCompatibleDC(hdc); static HBITMAP memBitmap; if (!memBitmap) memBitmap = FrameBitmap(hdc); HGDIOBJ old_frame = SelectObject(memHDC, memBitmap);
             
             if (is_character_creation) {
                 RECT r = {0, 0, WINDOW_WIDTH, WINDOW_HEIGHT}; FillRect(memHDC, &r, creation_bg);
@@ -208,6 +244,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                 if (current_biome != BIOME_CAVE) meadow_color = ApplySeasonToGround(meadow_color);
                 if (current_biome == BIOME_DESERT) // pure yellow sand, dimmed at night
                     meadow_color = RGB(70 + FxTrunc(ambient_intensity * 180), 60 + FxTrunc(ambient_intensity * 150), 15 + FxTrunc(ambient_intensity * 40));
+                pal_world = 1;
                 HBRUSH live_ground = CreateSolidBrush(meadow_color); HGDIOBJ old_bg = SelectObject(memHDC, live_ground); PatBlt(memHDC, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, PATCOPY); SelectObject(memHDC, old_bg); DeleteObject(live_ground);
                 SelectObject(memHDC, clean_null_pen);
                 DrawHillGround(memHDC, meadow_color);
@@ -226,9 +263,12 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                 DrawFootpaths(memHDC);
                 DrawFarmPlots(memHDC);
                 DrawCanopyShadows(memHDC);
+                int vis_w = FxTrunc(FxDiv(FxI(WINDOW_WIDTH), view_zoom)), vis_h = FxTrunc(FxDiv(FxI(WINDOW_HEIGHT), view_zoom)); // the part the zoom keeps
+                int vis_x0 = (WINDOW_WIDTH - vis_w) / 2 - TILE_WIDTH * 2, vis_x1 = (WINDOW_WIDTH + vis_w) / 2 + TILE_WIDTH * 2;
+                int vis_y0 = (WINDOW_HEIGHT - vis_h) / 2 - TILE_HEIGHT * 6, vis_y1 = (WINDOW_HEIGHT + vis_h) / 2 + TILE_HEIGHT * 2; // tall trees reach up
                 for (int r = 0; r < MAP_SIZE; r++) {
                     for (int c = 0; c < MAP_SIZE; c++) {
-                        int sx, sy; GetIsoCoords(FxI(c), FxI(r), &sx, &sy); if (sx < -TILE_WIDTH * 2 || sx > WINDOW_WIDTH + TILE_WIDTH * 2) continue;
+                        int sx, sy; GetIsoCoords(FxI(c), FxI(r), &sx, &sy); if (sx < vis_x0 || sx > vis_x1 || sy < vis_y0 || sy > vis_y1) continue;
                         uint8_t t_id = VISUAL_MAP[r][c];
                         if (t_id == 1 && current_biome != BIOME_CAVE) DrawBoulderTile(memHDC, sx, sy, r * MAP_SIZE + c);
                         else if (t_id == 1 || (t_id == 10 && current_biome == BIOME_CAVE)) {
@@ -280,6 +320,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                 DrawAfkView(memHDC);
                 DrawHomeInterior(memHDC);
                 DrawPeyoteMelt(memHDC);
+                pal_world = 0;
                 if (!is_menu_open) DrawPlayerStatusHUD(memHDC); // HP, MP and stamina stay on screen, AFK view included
         if (!AfkViewActive() && !is_menu_open) { DrawLootPreview(memHDC); DrawBelt(memHDC); DrawQuickWheel(memHDC); }
 
@@ -296,7 +337,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                 DrawTownMenu(memHDC); DrawBlessingFx(memHDC);
                 DrawSleepFade(memHDC);
             }
-            PresentFrame(hwnd, hdc, memHDC); DeleteObject(memBitmap); DeleteDC(memHDC); ReleaseDC(hwnd, hdc); Sleep(16);
+            PresentFrame(hwnd, hdc, memHDC); SelectObject(memHDC, old_frame); DeleteDC(memHDC); ReleaseDC(hwnd, hdc);
         }
     }
     DeleteObject(grass_brush); DeleteObject(creation_bg); DeleteObject(clean_null_pen); return 0;

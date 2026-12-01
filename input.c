@@ -358,6 +358,10 @@ void ProcessGamepadInput(void) {
             if (k4 && !sfx_key) ToggleSfx();
             if (k5 && !music_key) ToggleMusic();
             sfx_key = k4; music_key = k5;
+            static int look_key;
+            int k6 = (GetAsyncKeyState(0x36) & 0x8000) != 0;
+            if (k6 && !look_key) ToggleLook();
+            look_key = k6;
             if (GetAsyncKeyState('9') & 0x8000) { RequestDeleteSave(); last_tab_kb = GetTickCount(); }
         }
         abandon_press = 0; // a press is used once, on whichever tab sees it

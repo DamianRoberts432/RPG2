@@ -223,6 +223,7 @@ static void DrawSky(HDC hdc, fx light) {
     int gloomy = IsAdverseWeather();
     COLORREF top = Mix(RGB(6, 9, 26), RGB(70, 130, 220), light), low = Mix(RGB(26, 32, 62), RGB(175, 210, 245), light);
     if (gloomy) { top = Mix(top, Dim(RGB(130, 135, 145), FX(0.3) + FxMul(FX(0.7), light)), FX(0.7)); low = Mix(low, Dim(RGB(160, 165, 170), FX(0.3) + FxMul(FX(0.7), light)), FX(0.7)); }
+    top = PalColor(top); low = PalColor(low);
     if (h > 0) { // one smooth vertical gradient instead of stacked bands
         TRIVERTEX v[2] = { { 0, 0, (COLOR16)(GetRValue(top) << 8), (COLOR16)(GetGValue(top) << 8), (COLOR16)(GetBValue(top) << 8), 0 },
                            { WINDOW_WIDTH, h, (COLOR16)(GetRValue(low) << 8), (COLOR16)(GetGValue(low) << 8), (COLOR16)(GetBValue(low) << 8), 0 } };
@@ -1327,11 +1328,23 @@ static fx WindAcross(fx *wx, fx *wy) {
 // A cloud as a soft density field from three layers of different shapes: long thin
 // wisps (faint), rounded lumps (the body) and small bright tops. Where they overlap
 // the density adds up, so it is thick in places and wispy at the edges, a little
-// darker underneath. Worked out per pixel at a third of screen resolution.
-static void CloudPuff(HDC hdc, int cx, int cy, int w, COLORREF c, int alpha, int seed) {
-    int x0 = cx - w, y0 = cy - w / 2, W = 2 * w, H = w;
-    if (W < 6 || x0 + W < 0 || x0 > WINDOW_WIDTH || y0 + H < 0) return;
-    int q = W > 90 ? 3 : 1, sw = (W + q - 1) / q, sh = (H + q - 1) / q;
+// darker underneath. Each cloud is baked into its own small sprite and stretched
+// to size, one half-transparent VDP1 sprite per cloud on the Saturn; one cloud is
+// re-baked per frame so their slow swelling and the daylight stay current.
+#define CLOUD_MAX 18
+#define CLOUD_SW 128
+#define CLOUD_SH 64
+static HDC cloud_dc[CLOUD_MAX];
+static unsigned char *cloud_bits[CLOUD_MAX];
+
+static int CloudBake(HDC hdc, int slot, COLORREF c, int alpha, int seed) {
+    if (!cloud_dc[slot]) {
+        BITMAPINFO bi = { { sizeof(BITMAPINFOHEADER), CLOUD_SW, -CLOUD_SH, 1, 32, BI_RGB, 0, 0, 0, 0, 0 } };
+        void *bits = NULL; HBITMAP b = CreateDIBSection(hdc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+        if (!b || !bits) { if (b) DeleteObject(b); return 0; }
+        cloud_dc[slot] = CreateCompatibleDC(hdc); SelectObject(cloud_dc[slot], b); cloud_bits[slot] = (unsigned char *)bits;
+    }
+    const int sw = CLOUD_SW, sh = CLOUD_SH;
     fx tm = Tk(GetTickCount(), 9000), bx[11], by[11], rx[11], ry[11], st[11], br[11];
     int nb = 0;
 #define CR(k) (FxI(RainHash(seed * 13 + (k)) & 1023) / 1023)
@@ -1349,10 +1362,7 @@ static void CloudPuff(HDC hdc, int cx, int cy, int w, COLORREF c, int alpha, int
         bx[nb] = FX(0.25) + FxMul(FX(0.5), CR(k + 60)); by[nb] = FX(0.3) + FxMul(FX(0.15), CR(k + 70)); st[nb] = FX(0.55); br[nb] = FX(1.0);
     }
 #undef CR
-    BITMAPINFO bi = { { sizeof(BITMAPINFOHEADER), sw, -sh, 1, 32, BI_RGB, 0, 0, 0, 0, 0 } };
-    void *bits = NULL; HBITMAP b = CreateDIBSection(hdc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
-    if (!b || !bits) { if (b) DeleteObject(b); return; }
-    unsigned char *px = (unsigned char *)bits;
+    unsigned char *px = cloud_bits[slot];
     fx amax = FxI(alpha) / 255;
     for (int j = 0; j < sh; j++)
         for (int i = 0; i < sw; i++, px += 4) {
@@ -1367,30 +1377,51 @@ static void CloudPuff(HDC hdc, int cx, int cy, int w, COLORREF c, int alpha, int
             px[0] = (unsigned char)FxTrunc(GetBValue(col) * a); px[1] = (unsigned char)FxTrunc(GetGValue(col) * a);
             px[2] = (unsigned char)FxTrunc(GetRValue(col) * a); px[3] = (unsigned char)FxTrunc(FxMul(a, FX(255.0)));
         }
-    HDC m = CreateCompatibleDC(hdc); HGDIOBJ om = SelectObject(m, b);
-    BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
-    AlphaBlend(hdc, x0, y0, W, H, m, 0, 0, sw, sh, bf);
-    SelectObject(m, om); DeleteDC(m); DeleteObject(b);
+    return 1;
 }
 
-// Clouds sit high over an 80-tile patch around the hero and drift with the
-// calculated wind; some are see-through like the ghost, some solid.
+// Clouds are pinned to bearings like the stars and the whole sky turns slowly
+// with the wind: the drift is added up every frame from a wind that eases toward
+// the weather's, so a wind change speeds them up or slows them down but never
+// makes them jump. Fair weather drifts slowly, storms race. When the weather
+// brings more or fewer clouds they fade in and out over a few seconds instead
+// of popping, and they grey over gently as a storm comes in.
 static void DrawClouds(HDC hdc, fx light) {
     if (in_cave || current_biome == BIOME_CAVE) return;
-    fx wx, wy; WindAcross(&wx, &wy);
-    fx t = Tk(GetTickCount(), 1000), k = light < FX(0.25) ? FX(0.25) : light;
-    int n = IsAdverseWeather() ? 18 : 6 + FxTrunc(FxMul((weather_intensity), FX(8.0)));
-    for (int i = 0; i < n; i++) {
+    static int64_t drift; // radians x 1000, kept within one turn
+    static fx wind, cover = -FxI(1), gloom;
+    static DWORD last; static int next_bake; static unsigned char ready[CLOUD_MAX];
+    DWORD now = GetTickCount();
+    int dt = last ? (int)(now - last) : 0; if (dt > 100) dt = 100;
+    last = now;
+    int adverse = IsAdverseWeather();
+    fx want_cover = adverse ? FxI(CLOUD_MAX) : FxI(6) + FxMul(weather_intensity, FX(8.0)), want_gloom = adverse ? FxI(1) : FxI(0);
+    if (cover < FxI(0)) { cover = want_cover; wind = FxI(wind_dir); gloom = want_gloom; }
+    fx ease = FxI(dt) / 4000; // about a 4 s glide
+    wind += FxMul(FxI(wind_dir) - wind, ease); cover += FxMul(want_cover - cover, ease); gloom += FxMul(want_gloom - gloom, ease);
+    const int64_t turn = (int64_t)FX(6.2832) * 1000;
+    drift = (drift + (int64_t)(FX(0.002) + FxMul(wind, FX(0.003))) * dt) % turn;
+    if (drift < 0) drift += turn;
+    fx k = light < FX(0.25) ? FX(0.25) : light;
+    for (int i = 0; i < CLOUD_MAX; i++) {
+        fx fade = FxClamp(cover - FxI(i), FX(0.0), FX(1.0));
+        if (fade <= FX(0.0)) continue;
         int hs = RainHash(i * 977 + 31);
-        // Pinned to bearings like the stars, drifting slowly with the wind, so a
-        // turning gaze slides them smoothly and they never jump or vanish.
-        fx az = FxI(hs % 6283) / 1000 + FxMul(FxMul(t, FX(0.012)), (wx - wy)), el = FX(0.10) + FxI(hs / 6283 % 300) / 1000;
+        fx az = FxI(hs % 6283) / 1000 + (fx)(drift / 1000), el = FX(0.10) + FxI(hs / 6283 % 300) / 1000;
         int x, y; SkyPoint(az, el, &x, &y);
         if (x < -400) continue;
         int solid = i % 3 != 0, w = FxTrunc(FxMul(FxMul(focal, (FX(0.10) + (hs % 5) * FX(0.04))), (FX(0.7) + el)));
-        COLORREF c = IsAdverseWeather() ? RGB(120, 125, 135) : solid ? RGB(245, 245, 250) : RGB(215, 220, 230);
-        CloudPuff(hdc, x, y, w, Dim(c, k + FX(0.15)), solid ? 215 : 95, hs);
+        int x0 = x - w, y0 = y - w / 2;
+        if (w < 3 || x0 + 2 * w < 0 || x0 > WINDOW_WIDTH || y0 + w < 0 || y0 > WINDOW_HEIGHT) continue;
+        if (!ready[i] || i == next_bake) {
+            COLORREF c = Mix(solid ? RGB(245, 245, 250) : RGB(215, 220, 230), RGB(120, 125, 135), gloom);
+            if (!CloudBake(hdc, i, Dim(PalColor(c), k + FX(0.15)), solid ? 215 : 95, hs)) continue;
+            ready[i] = 1;
+        }
+        BLENDFUNCTION bf = { AC_SRC_OVER, 0, (BYTE)FxTrunc(fade * 255), AC_SRC_ALPHA };
+        AlphaBlend(hdc, x0, y0, 2 * w, w, cloud_dc[i], 0, 0, CLOUD_SW, CLOUD_SH, bf);
     }
+    next_bake = (next_bake + 1) % CLOUD_MAX;
 }
 
 // Rain and snow slant and drift with the wind; leaves blow off the trees in
