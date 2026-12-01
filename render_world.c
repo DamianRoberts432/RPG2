@@ -263,12 +263,17 @@ static void DrawDeciduousCanopy(HDC hdc, int sx, int sy, int tile_seed) {
         { RGB(150, 45, 30), RGB(180, 65, 40), RGB(210, 95, 50) },
         { RGB(190, 150, 35), RGB(215, 180, 55), RGB(235, 205, 85) } };
     if (current_season == SEASON_WINTER) {
-        HPEN branch = CreatePen(PS_SOLID, 2, RGB(110, 80, 60)); HGDIOBJ old_p = SelectObject(hdc, branch);
-        MoveToEx(hdc, sx, sy + 10, NULL); LineTo(hdc, sx, sy - 12);
-        MoveToEx(hdc, sx, sy + 2, NULL); LineTo(hdc, sx - 11, sy - 8);
-        MoveToEx(hdc, sx, sy - 2, NULL); LineTo(hdc, sx + 11, sy - 12);
-        MoveToEx(hdc, sx, sy - 6, NULL); LineTo(hdc, sx - 5, sy - 17);
-        SelectObject(hdc, old_p); DeleteObject(branch);
+        // The tapering trunk is drawn with the tree; it forks here into branches
+        // that go from a thick limb at the elbow to a thin twig at the tip.
+        static const signed char limb[4][6] = { { 0, 2, -6, -3, -11, -8 }, { 0, -2, 6, -7, 11, -12 }, { 0, -6, -3, -12, -5, -17 }, { 0, -10, 0, -15, 1, -20 } };
+        HPEN branch = CreatePen(PS_SOLID, 2, RGB(110, 80, 60)), twig = CreatePen(PS_SOLID, 1, RGB(110, 80, 60)); HGDIOBJ old_p = SelectObject(hdc, branch);
+        for (int k = 0; k < 4; k++) {
+            const signed char *L = limb[k];
+            SelectObject(hdc, branch); MoveToEx(hdc, sx + L[0], sy + L[1], NULL); LineTo(hdc, sx + L[2], sy + L[3]);
+            SelectObject(hdc, twig); LineTo(hdc, sx + L[4], sy + L[5]);
+            if (L[2]) { MoveToEx(hdc, sx + L[2], sy + L[3], NULL); LineTo(hdc, sx + L[2] + (L[2] < 0 ? 2 : -2), sy + L[3] - 5); } // a forked twig
+        }
+        SelectObject(hdc, old_p); DeleteObject(branch); DeleteObject(twig);
         if (snow_cover > FX(0.25)) {
             HPEN snow = CreatePen(PS_SOLID, 2, RGB(240, 244, 250)); old_p = SelectObject(hdc, snow);
             MoveToEx(hdc, sx - 9, sy - 8, NULL); LineTo(hdc, sx - 4, sy - 4);
@@ -355,14 +360,17 @@ void DrawBigCrown(HDC hdc, int sx, int sy, int tile_seed) {
         return;
     }
     HBRUSH bark = CreateSolidBrush(RGB(115, 82, 60)); HGDIOBJ ob = SelectObject(hdc, bark);
-    if (current_season == SEASON_WINTER) { // bare like the tree below: the trunk carries on up into high branches
-        POINT trunk[] = { {sx - 2, sy - 40}, {sx + 2, sy - 40}, {sx + 2, sy - 10}, {sx - 2, sy - 10} };
-        Polygon(hdc, trunk, 4);
-        HPEN br = CreatePen(PS_SOLID, 2, RGB(110, 80, 60)); HGDIOBJ opn = SelectObject(hdc, br);
-        MoveToEx(hdc, sx, sy - 22, NULL); LineTo(hdc, sx - 13, sy - 34);
-        MoveToEx(hdc, sx, sy - 28, NULL); LineTo(hdc, sx + 12, sy - 40);
-        MoveToEx(hdc, sx, sy - 38, NULL); LineTo(hdc, sx - 5, sy - 50);
-        MoveToEx(hdc, sx, sy - 36, NULL); LineTo(hdc, sx + 6, sy - 48);
+    if (current_season == SEASON_WINTER) { // a giant's high bare crown: the tapering trunk (drawn with the tree) forks into thinning branches
+        static const signed char limb[5][6] = { // start, elbow, tip: thick to the elbow, then a thin twig
+            { 0, -22, -8, -29, -14, -35 }, { 0, -28, 7, -35, 13, -41 }, { 0, -37, -3, -44, -6, -51 }, { 0, -35, 4, -42, 7, -49 }, { 0, -40, 0, -46, 1, -54 } };
+        HPEN br = CreatePen(PS_SOLID, 2, RGB(110, 80, 60)), tw = CreatePen(PS_SOLID, 1, RGB(110, 80, 60)); HGDIOBJ opn = SelectObject(hdc, br);
+        for (int k = 0; k < 5; k++) {
+            const signed char *L = limb[k];
+            SelectObject(hdc, br); MoveToEx(hdc, sx + L[0], sy + L[1], NULL); LineTo(hdc, sx + L[2], sy + L[3]);
+            SelectObject(hdc, tw); LineTo(hdc, sx + L[4], sy + L[5]);
+            MoveToEx(hdc, sx + L[2], sy + L[3], NULL); LineTo(hdc, sx + L[2] + (L[2] < 0 ? 3 : -3), sy + L[3] - 6); // a forked twig
+        }
+        SelectObject(hdc, br); DeleteObject(tw);
         if (snow_cover > FX(0.25)) {
             HPEN sp = CreatePen(PS_SOLID, 2, RGB(240, 244, 250)); SelectObject(hdc, sp);
             MoveToEx(hdc, sx - 10, sy - 32, NULL); LineTo(hdc, sx - 5, sy - 28);
@@ -405,8 +413,15 @@ void DrawLowPolyTree(HDC hdc, int sx, int sy, int tile_seed) {
     int lean = (sx - root_x) / 2;
     int tall = TreeTallPx(tile_seed); // forest giants: a long bare trunk lifts the crown high
     int kind = TreeKind(tile_seed), tw = kind == TREE_SAPLING ? 2 : 4, top = kind == TREE_SAPLING ? sy + 18 : sy + 10 - tall; // a sapling has a thin, short stem
-    POINT trunk[] = {{root_x - tw + lean, top}, {root_x + tw + lean, top}, {root_x + tw, sy + 24}, {root_x - tw, sy + 24}};
-    HBRUSH b = CreateSolidBrush(RGB(130, 95, 70)); HGDIOBJ old = SelectObject(hdc, b); Polygon(hdc, trunk, 4); SelectObject(hdc, old); DeleteObject(b);
+    HBRUSH b; HGDIOBJ old;
+    if (kind == TREE_BARE) { // one tapering piece from a flared root up into the branches
+        int up = sy - tall - (IsBigTree(tile_seed) ? 40 : 12); // giants carry on up into their high crown
+        POINT trunk[] = {{root_x - tw - 2, sy + 24}, {root_x - tw, sy + 20}, {root_x - 2 + lean, top}, {sx - 1, up}, {sx + 1, up}, {root_x + 2 + lean, top}, {root_x + tw, sy + 20}, {root_x + tw + 2, sy + 24}};
+        b = CreateSolidBrush(RGB(115, 82, 60)); old = SelectObject(hdc, b); Polygon(hdc, trunk, 8); SelectObject(hdc, old); DeleteObject(b);
+    } else {
+        POINT trunk[] = {{root_x - tw + lean, top}, {root_x + tw + lean, top}, {root_x + tw, sy + 24}, {root_x - tw, sy + 24}};
+        b = CreateSolidBrush(RGB(130, 95, 70)); old = SelectObject(hdc, b); Polygon(hdc, trunk, 4); SelectObject(hdc, old); DeleteObject(b);
+    }
     sy -= tall;
 
     int deciduous = IsDeciduousTree(tile_seed);

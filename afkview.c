@@ -706,11 +706,11 @@ static void AnimalMesh(const FpThing *t) {
         }
         fx lz = FxMul((FxMul(leap, FX(0.12)) - FxMul(crouch, FX(0.05))), S), paw = cat && near_fly ? FxMax(FX(0.0), FxSin(Tk(now, 160))) : FX(0.0);
         for (int l = 0; l < 4; l++) {
-            int front = l < 2; fx sd = FxMul((l % 2 ? FX(0.05) : -FX(0.05)), S), a0 = FxMul((front ? FX(0.11) : -FX(0.11)), S), p = ph + (l == 0 || l == 3 ? FX(0.0) : FX(3.14159));
-            fx th = FxMul(FxMul(FxSin(p), FX(0.5)), gait) + FxMul((front ? FX(0.7) : -FX(0.7)), leap);
-            fx bend = front ? FxMul(FxMul(FX(0.35), FxMax(FX(0.0), FxSin(p + FX(1.2)))), gait) : -(FX(0.4) + FxMul(FxMul(FX(0.3), FxMax(FX(0.0), FxSin(p + FX(1.2)))), gait));
+            int front = l < 2; fx sd = FxMul((l % 2 ? FX(0.04) : -FX(0.04)), S), a0 = FxMul((front ? FX(0.11) : -FX(0.11)), S), p = ph + (l == 0 || l == 3 ? FX(0.0) : FX(3.14159));
+            fx th = FxMul(FxMul(FxSin(p), FX(0.32)), gait) + FxMul((front ? FX(0.7) : -FX(0.7)), leap);
+            fx bend = front ? FxMul(FxMul(FX(0.25), FxMax(FX(0.0), FxSin(p + FX(1.2)))), gait) : -(FX(0.3) + FxMul(FxMul(FX(0.2), FxMax(FX(0.0), FxSin(p + FX(1.2)))), gait));
             if (l == 0 && paw > FX(0.0)) { th = FxMul(FX(1.2), paw); bend = FxMul(FX(0.6), paw); }
-            Limb(x, y, a0, sd, FxMul(FX(0.17), S) + lz, FxMul(FX(0.085), S), FxMul(FX(0.085), S), th, bend - FxMul(FxMul(crouch, FX(0.6)), (front ? -FX(1.0) : FX(1.0))), FxMul(FX(0.024), S), dark, dark);
+            Limb(x, y, a0, sd, FxMul(FX(0.17), S) + lz, FxMul(FX(0.085), S), FxMul(FX(0.085), S), th, bend - FxMul(FxMul(crouch, FX(0.6)), (front ? -FX(1.0) : FX(1.0))), FxMul(FX(0.032), S), c, dark); // coat-coloured legs, darker paws, so they read as part of the body
         }
         fx bl = FxMul((cat ? FX(0.15) : FX(0.17)), S), br = FxMul((cat ? FX(0.06) : FX(0.075)), S), bz = FxMul(FX(0.21), S) + lz - FxMul(FxMul(crouch, FX(0.03)), S);
         Bone(x, y, -bl, FX(0.0), bz, bl, FX(0.0), bz + FxMul(FX(0.015), S), br, FxMul(br, FX(1.05)), c);
@@ -720,8 +720,11 @@ static void AnimalMesh(const FpThing *t) {
         if (cat) {
             Cone(x, y, FxMul(FX(0.2), S), FxMul(FX(0.035), S), hz + FxMul(FX(0.04), S), hz + FxMul(FX(0.11), S), FxMul(FX(0.026), S), c); Cone(x, y, FxMul(FX(0.2), S), -FxMul(FX(0.035), S), hz + FxMul(FX(0.04), S), hz + FxMul(FX(0.11), S), FxMul(FX(0.026), S), c);
             fx lash = FxMul(FxMul(FxSin(Tk(now, crouch > FX(0.5) ? 120 : 420)), FX(0.04)), S);
-            Bone(x, y, -bl, FX(0.0), bz + FxMul(FX(0.02), S), -bl - FxMul(FX(0.05), S), FxMul(lash, FX(0.5)), bz + FxMul(FX(0.12), S), FxMul(FX(0.02), S), FxMul(FX(0.018), S), c);
-            Bone(x, y, -bl - FxMul(FX(0.05), S), FxMul(lash, FX(0.5)), bz + FxMul(FX(0.12), S), -bl - FxMul(FX(0.03), S), lash, bz + FxMul(FX(0.24), S), FxMul(FX(0.018), S), FxMul(FX(0.014), S), c);
+            fx tx[4] = { -bl + FxMul(FX(0.02), S), -bl - FxMul(FX(0.07), S), -bl - FxMul(FX(0.12), S), -bl - FxMul(FX(0.13), S) }, // one smooth curve back and up
+               ts[4] = { FX(0.0), FxMul(lash, FX(0.3)), FxMul(lash, FX(0.7)), lash },
+               tz[4] = { bz + FxMul(FX(0.03), S), bz + FxMul(FX(0.05), S), bz + FxMul(FX(0.11), S), bz + FxMul(FX(0.18), S) },
+               tr[4] = { FxMul(FX(0.024), S), FxMul(FX(0.02), S), FxMul(FX(0.017), S), FxMul(FX(0.013), S) };
+            for (int k = 0; k < 3; k++) Bone(x, y, tx[k], ts[k], tz[k], tx[k + 1], ts[k + 1], tz[k + 1], tr[k], tr[k + 1], c);
         } else {
             Bone(x, y, FxMul(FX(0.25), S), FX(0.0), hz - FxMul(FX(0.01), S), FxMul(FX(0.33), S), FX(0.0), hz - FxMul(FX(0.025), S), FxMul(FX(0.034), S), FxMul(FX(0.03), S), dark); // snout
             OBox(x, y, FxMul(FX(0.335), S), FX(0.0), hz - FxMul(FX(0.015), S), hz + FxMul(FX(0.005), S), FxMul(FX(0.008), S), FxMul(FX(0.014), S), black);
@@ -763,11 +766,13 @@ static void AnimalMesh(const FpThing *t) {
         Eyes(x, y, FX(0.106), FX(0.015), hop + FX(0.125), FX(0.007), black);
     } else if (type == 2) { // owl, upright with tufts and big yellow eyes
         COLORREF c = RGB(140, 115, 85);
-        OBox(x, y, FX(0.0), FX(0.0), FX(0.0), FX(0.24), FX(0.07), FX(0.07), c);
-        OBox(x, y, FX(0.0), FX(0.0), FX(0.24), FX(0.36), FX(0.065), FX(0.065), c);
-        Cone(x, y, FX(0.0), FX(0.045), FX(0.36), FX(0.42), FX(0.02), c); Cone(x, y, FX(0.0), -FX(0.045), FX(0.36), FX(0.42), FX(0.02), c);
-        Eyes(x, y, FX(0.068), FX(0.028), FX(0.31), FX(0.018), RGB(250, 210, 60));
-        face_bias = FX(0.02); Eyes(x, y, FX(0.072), FX(0.028), FX(0.31), FX(0.008), black); face_bias = FX(0.0);
+        Bone(x, y, FX(0.0), FX(0.0), FX(0.02), FX(0.005), FX(0.0), FX(0.2), FX(0.09), FX(0.075), c); // a stout rounded body tapering into the head
+        Bone(x, y, FX(0.005), FX(0.0), FX(0.2), FX(0.005), FX(0.0), FX(0.31), FX(0.075), FX(0.065), c);
+        for (int k = -1; k <= 1; k += 2) Bone(x, y, -FX(0.01), k * FX(0.075), FX(0.18), -FX(0.025), k * FX(0.07), FX(0.04), FX(0.03), FX(0.02), Dim(c, FX(0.75))); // folded wings
+        for (int k = -1; k <= 1; k += 2) OBox(x, y, FX(0.03), k * FX(0.025), FX(0.0), FX(0.02), FX(0.02), FX(0.012), RGB(200, 160, 60)); // talons
+        Cone(x, y, FX(0.0), FX(0.045), FX(0.31), FX(0.37), FX(0.02), c); Cone(x, y, FX(0.0), -FX(0.045), FX(0.31), FX(0.37), FX(0.02), c);
+        Eyes(x, y, FX(0.076), FX(0.03), FX(0.27), FX(0.018), RGB(250, 210, 60));
+        face_bias = FX(0.02); Eyes(x, y, FX(0.08), FX(0.03), FX(0.27), FX(0.008), black); face_bias = FX(0.0);
     } else if (type == 3) { // bat
         fx zb = FX(0.6) + FxMul(FxSin(Tk(now, 200) + FxI(idx)), FX(0.08));
         OBox(x, y, FX(0.0), FX(0.0), zb, zb + FX(0.06), FX(0.03), FX(0.025), RGB(45, 40, 50));
@@ -779,7 +784,8 @@ static void AnimalMesh(const FpThing *t) {
         for (int sgm = 0; sgm < 4; sgm++) OBox(x, y, -FX(0.06) - sgm * FX(0.012) + (sgm > 2) * FX(0.03), FX(0.0), FX(0.02) + sgm * FX(0.025), FX(0.045) + sgm * FX(0.025), FX(0.012), FX(0.01), c);
     } else if (type == 5) { // toad
         COLORREF c = RGB(70, 130, 60);
-        OBox(x, y, FX(0.0), FX(0.0), hop, hop + FX(0.08), FX(0.08), FX(0.07), c);
+        Bone(x, y, -FX(0.06), FX(0.0), hop + FX(0.04), FX(0.06), FX(0.0), hop + FX(0.05), FX(0.06), FX(0.045), c); // squat rounded body
+        for (int k = -1; k <= 1; k += 2) { Bone(x, y, -FX(0.05), k * FX(0.05), hop + FX(0.03), -FX(0.01), k * FX(0.075), hop + FX(0.012), FX(0.022), FX(0.016), Dim(c, FX(0.8))); Bone(x, y, FX(0.05), k * FX(0.04), hop + FX(0.03), FX(0.07), k * FX(0.05), hop, FX(0.012), FX(0.01), Dim(c, FX(0.8))); }
         OBox(x, y, FX(0.05), FX(0.035), hop + FX(0.08), hop + FX(0.11), FX(0.015), FX(0.015), c); OBox(x, y, FX(0.05), -FX(0.035), hop + FX(0.08), hop + FX(0.11), FX(0.015), FX(0.015), c);
         Eyes(x, y, FX(0.066), FX(0.035), hop + FX(0.095), FX(0.008), black);
     }
