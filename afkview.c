@@ -1037,12 +1037,16 @@ static void TreeMesh(const FpThing *t) {
                 fx an = rot + v * FX(6.2832) / 8;
                 Prism(x + FxMul(FxCos(an), cr[k]), y + FxMul(FxSin(an), cr[k]), cz[k] - FX(0.05), cz[k] + FX(0.05), FX(0.06), FX(0.06), 4, an, RGB(205, 35, 30));
             }
-    } else { // pine: three cones of the same slope, all on the trunk's axis (no sway, so they never drift apart)
+    } else { // pine: three tiers of the same slope, all on the trunk's axis (no sway, so they never drift apart)
+        // Only the top tier comes to a point. The lower two stop just inside the base
+        // of the tier above, so no hidden tip is ever sorted in front of a tier and
+        // shows as stacked triangles.
         COLORREF body = snow ? RGB(228, 235, 244) : RGB(35, 115, 55);
         static const fx tb[3] = { FX(0.3), FX(0.8), FX(1.25) }, tr[3] = { FX(0.5), FX(0.4), FX(0.3) };
         int seg = t->depth > FX(0.0) && t->depth < FX(7.0) ? 8 : 6; // far pines use fewer facets
         for (int k = 0; k < 3; k++) {
-            fx z[2] = { FxMul(tb[k], h), FxMul(tb[k], h) + FxMul(FxDiv(tr[k], FX(0.45)), h) }, r[2] = { FxMul(tr[k], W), FX(0.0) };
+            fx top = k < 2 ? tb[k + 1] + FX(0.03) : tb[k] + FxDiv(tr[k], FX(0.45)), top_r = k < 2 ? tr[k] - FxMul(FX(0.45), top - tb[k]) : FX(0.0);
+            fx z[2] = { FxMul(tb[k], h), FxMul(top, h) }, r[2] = { FxMul(tr[k], W), FxMul(top_r, W) };
             Lathe(x, y, z, r, 2, seg, rot, 1, 0, k == 2 || !snow ? body : RGB(35, 115, 55));
         }
     }
