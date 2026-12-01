@@ -30,9 +30,11 @@ static HBITMAP FrameBitmap(HDC hdc) {
     return b ? b : CreateCompatibleBitmap(hdc, WINDOW_WIDTH, WINDOW_HEIGHT);
 }
 
-// The game advances in fixed 60 Hz steps, the speed everything is tuned for,
-// however long a frame takes to draw: a slow frame runs extra steps (up to 4)
-// instead of slowing the game down, and a fast one waits for the next step.
+// The game advances in fixed steps at the old pace (Sleep(16) on the default
+// ~16 ms timer took 31 ms, so about 30 a second), however long a frame takes to
+// draw: a slow frame runs extra steps (up to 4) instead of lagging, and a fast
+// one waits for the next step.
+#define GAME_STEP_HZ 30
 // Sleep is made 1 ms accurate; with the default ~16 ms timer Sleep(16) took 31 ms.
 static int FrameSteps(void) {
     static LARGE_INTEGER freq, next;
@@ -43,7 +45,7 @@ static int FrameSteps(void) {
         UINT (WINAPI *begin_period)(UINT) = mm ? (UINT (WINAPI *)(UINT))(void *)GetProcAddress(mm, "timeBeginPeriod") : NULL;
         if (begin_period) begin_period(1);
     }
-    LONGLONG step = freq.QuadPart / 60;
+    LONGLONG step = freq.QuadPart / GAME_STEP_HZ;
     while (now.QuadPart < next.QuadPart) {
         LONGLONG ms = (next.QuadPart - now.QuadPart) * 1000 / freq.QuadPart;
         Sleep(ms > 1 ? (DWORD)(ms - 1) : 0);
@@ -149,7 +151,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                 }
             }
             
-            } // one fixed 60 Hz game step
+            } // one fixed game step
             cam_x = FxTrunc((player_x - player_y) * (TILE_WIDTH / 2)); cam_y = FxTrunc((player_x + player_y) * (TILE_HEIGHT / 2)) - HillAt(player_x, player_y);
             int busy_view = MouseBusy() || is_menu_open || vendor_menu_open || town_menu || is_character_creation || sleep_fade_frame > 0 || inside_home >= 0;
             fx view_zoom = UpdateAfkCamera(AnyPlayerInput() || busy_view, HeroMoveInput() || busy_view);
