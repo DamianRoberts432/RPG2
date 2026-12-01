@@ -194,17 +194,15 @@ void GenerateWholeWorld(uint32_t seed) {
     // picked by hash rather than rand() so every older site and road stays where it
     // was, and never on a highway. Picked before smoothing, which a save's seen
     // screens change, and locked by it, so a village stays put.
-    for (int y = 1, n = 0; y < WG - 1 && n < 8; y++) for (int x = 1; x < WG - 1 && n < 8; x++) {
-        unsigned h = ((unsigned)(y * WG + x) * 2654435761u) ^ seed; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
-        int seen_other = keep[y][x] && (keep[y][x] & 0x7F) - 1 != BIOME_MOUNTAIN;
-        if (h % 7u || world_biome[y][x] != BIOME_MOUNTAIN || seen_other || world_road[y][x] || !FarFromSites(x, y, 4) || MountainIsPeak(y * WG + x) || MountainHasCave(y * WG + x)) continue;
-        world_site[y][x] = SITE_DWARF_TOWN; n++;
-    }
-    for (int y = 1, n = 0; y < WG - 1 && n < 8; y++) for (int x = 1; x < WG - 1 && n < 8; x++) {
-        unsigned h = ((unsigned)(y * WG + x) * 2246822519u) ^ seed ^ 0xE1F5u; h ^= h >> 15; h *= 2654435761u; h ^= h >> 13;
-        int seen_other = keep[y][x] && (keep[y][x] & 0x7F) - 1 != BIOME_FOREST;
-        if (h % 9u || world_biome[y][x] != BIOME_FOREST || seen_other || world_road[y][x] || !FarFromSites(x, y, 4)) continue;
-        world_site[y][x] = SITE_ELF; n++;
+    // One candidate per 8x8 block, kept 2 cells in from its edges, so two picks are
+    // always more than 4 apart: each cell's verdict never depends on another's.
+    for (int k = 0; k < 2; k++) for (int by = 0; by < WG / 8; by++) for (int bx = 0; bx < WG / 8; bx++) {
+        unsigned h = ((unsigned)(by * 8 + bx) * 2654435761u) ^ seed ^ (k ? 0xE1F5u : 0u); h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
+        int x = bx * 8 + 2 + (int)(h & 3), y = by * 8 + 2 + (int)((h >> 2) & 3), want = k ? BIOME_FOREST : BIOME_MOUNTAIN;
+        int seen_other = keep[y][x] && (keep[y][x] & 0x7F) - 1 != want;
+        if ((h >> 4) % (k ? 3u : 2u) || world_biome[y][x] != want || seen_other || world_road[y][x] || !FarFromSites(x, y, 4)) continue;
+        if (!k && (MountainIsPeak(y * WG + x) || MountainHasCave(y * WG + x))) continue;
+        world_site[y][x] = k ? SITE_ELF : SITE_DWARF_TOWN;
     }
     // Smooth last, around sites and seen screens, so a seed's towns and roads
     // stay where older saves put them.
