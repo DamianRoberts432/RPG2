@@ -214,6 +214,13 @@ static void AddSettlersHere(void) {
 void TownGrowthOnEnter(void) {
     int i = HereIndex();
     town_banner_sub[0] = 0;
+    if (in_cave == 0 && current_screen_index < 20000 && WorldSiteAt(screen_grid_x, screen_grid_y) == SITE_ELF) {
+        static const char *a[8] = { "Sil", "Ael", "Lor", "Ith", "Cael", "Mir", "Nyl", "Fae" }, *b[6] = { "vanor", "dell", "thien", "wen", "andor", "ireth" };
+        unsigned h = Hash((unsigned)(screen_grid_y * META_GRID_SIZE + screen_grid_x) ^ world_seed);
+        snprintf(town_banner, sizeof(town_banner), "%s%s", a[h % 8], b[(h >> 8) % 6]);
+        snprintf(town_banner_sub, sizeof(town_banner_sub), "Elven village");
+        town_banner_until = GetTickCount() + 4000;
+    }
     if (i >= 0) {
         VillageGrowth *v = &vg[i];
         VillageNameAt(v->gx, v->gy, town_banner, sizeof(town_banner));

@@ -2,7 +2,7 @@
 #define WORLDLIFE_H
 // Life between the villages: wooden bridges over rivers, ruins (old wells and
 // broken-down shacks), carts wrecked by bandits, and herds of cattle, wild
-// horses and wolf packs. Fixed-size arrays, rebuilt from the screen's own hash.
+// horses and wolf packs, and stone arch bridges you can walk under. Fixed-size arrays, rebuilt from the screen's own hash.
 void SpawnWorldLife(void);
 void UpdateWildlife(void);
 int LandmarkBlocksAt(int x, int y);
@@ -10,6 +10,8 @@ int BridgeAt(int x, int y);
 void DrawBridgeTile(HDC hdc, int c, int r);
 void DrawLandmarkAtTile(HDC hdc, int c, int r, int sx, int sy);
 void DrawWildlife(HDC hdc);
+void DrawOverpasses(HDC hdc);
+fx OverheadDistance(fx x, fx y);
 // AFK view: i-th prop / beast. kind: PROP_* or BEAST_*; face: +1 / -1 along x.
 int WorldPropInfo(int i, fx *x, fx *y, int *kind);
 int WorldBeastInfo(int i, fx *x, fx *y, int *kind, int *face);

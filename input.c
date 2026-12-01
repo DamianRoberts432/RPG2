@@ -5,6 +5,16 @@ static int gp_b_for_menu = 0; // B pressed while a menu was open: it closes the 
 #include "worldmap.h"
 
 // 1 while any key, mouse button, gamepad button, trigger or stick is in use.
+// Walking: the arrow keys, the d-pad or the left stick pushed well over.
+int HeroMoveInput(void) {
+    if ((GetAsyncKeyState(VK_LEFT) | GetAsyncKeyState(VK_RIGHT) | GetAsyncKeyState(VK_UP) | GetAsyncKeyState(VK_DOWN)) & 0x8000) return 1;
+    XINPUT_STATE s; SecureZeroMemory(&s, sizeof(s));
+    if (XInputGetState(0, &s) != ERROR_SUCCESS) return 0;
+    XINPUT_GAMEPAD *g = &s.Gamepad;
+    return (g->wButtons & (XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN | XINPUT_GAMEPAD_DPAD_LEFT | XINPUT_GAMEPAD_DPAD_RIGHT)) != 0 ||
+           abs(g->sThumbLX) > 18000 || abs(g->sThumbLY) > 18000;
+}
+
 int AnyPlayerInput(void) {
     for (int vk = 0x01; vk <= 0xFE; vk++) if (GetAsyncKeyState(vk) & 0x8000) return 1;
     XINPUT_STATE s; SecureZeroMemory(&s, sizeof(s));
