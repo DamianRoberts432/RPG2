@@ -900,7 +900,7 @@ static int afk_forced;
 static DWORD afk_forced_at;
 void CycleCameraZoom(void) {
     static const char *names[3] = { "Far", "Closer", "Closest" };
-    if (afk_forced) { afk_forced = 0; zoom_index = 0; }
+    if (afk_forced || afk_amount > FxI(0)) { afk_forced = 0; zoom_index = 0; } // from either AFK view, back to Far
     else if (zoom_index == 2) {
         afk_forced = 1; afk_forced_at = GetTickCount() - 2500; // starts part-way into the ease, so it doesn't feel slow
         strcpy(arpg_action_log, "VIEW: Through the hero's eyes. Walk to come back.");
