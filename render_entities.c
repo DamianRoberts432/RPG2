@@ -479,17 +479,33 @@ void DrawZombieBody(HDC hdc, int sx, int sy, int seed, int face_dir, int arms_ou
 
     int lfx = sx - 3 + (dragging ? 0 : step), lfy = sy + 18;
     int rfx = dragging ? sx + 3 - face_dir * 7 : sx + 3 - step, rfy = dragging ? sy + 19 : sy + 18;
-    HPEN leg_pen = CreatePen(PS_SOLID, 3, RGB(90, 70, 45)); HGDIOBJ prev = SelectObject(hdc, leg_pen);
-    MoveToEx(hdc, sx - 3, sy + 7, NULL); LineTo(hdc, lfx, lfy);
-    MoveToEx(hdc, sx + 3, sy + 7, NULL); LineTo(hdc, rfx, rfy);
-    SelectObject(hdc, prev); DeleteObject(leg_pen);
+    // Each zombie keeps its own trousers: full length, both legs torn off at the
+    // knee, or just one. Torn legs show grey shins under a ragged cuff.
+    int torn = (int)(((unsigned)seed >> 2) % 3); // 0 full, 1 both torn, 2 the left one torn
+    COLORREF cloth = RGB(105, 80, 52), shin = RGB(GetRValue(head_color) * 4 / 5, GetGValue(head_color) * 4 / 5, GetBValue(head_color) * 4 / 5);
+    HGDIOBJ prev = NULL;
+    for (int leg = 0; leg < 2; leg++) {
+        int hx = leg ? sx + 3 : sx - 3, hy = sy + 7, fx_ = leg ? rfx : lfx, fy_ = leg ? rfy : lfy;
+        int kx = (hx + fx_) / 2, ky = (hy + fy_) / 2;
+        int bare = torn == 1 || (torn == 2 && leg == 0);
+        HPEN tp = CreatePen(PS_SOLID, 4, cloth); prev = SelectObject(hdc, tp);
+        MoveToEx(hdc, hx, hy, NULL); LineTo(hdc, kx, ky);
+        HPEN sp = CreatePen(PS_SOLID, bare ? 3 : 4, bare ? shin : cloth); SelectObject(hdc, sp); DeleteObject(tp);
+        MoveToEx(hdc, kx, ky, NULL); LineTo(hdc, fx_, fy_ - 1);
+        SelectObject(hdc, prev); DeleteObject(sp);
+        if (bare) { // ragged cuff where the cloth gave way
+            HBRUSH cb = CreateSolidBrush(cloth); HGDIOBJ ob = SelectObject(hdc, cb), op = SelectObject(hdc, GetStockObject(NULL_PEN));
+            POINT cuff[] = { {kx - 3, ky - 1}, {kx + 3, ky - 1}, {kx + 2, ky + 3}, {kx + 1, ky + 1}, {kx - 1, ky + 3}, {kx - 2, ky + 1} };
+            Polygon(hdc, cuff, 6); SelectObject(hdc, op); SelectObject(hdc, ob); DeleteObject(cb);
+        }
+    }
     HBRUSH foot_b = CreateSolidBrush(RGB(60, 50, 40)); prev = SelectObject(hdc, foot_b);
     Ellipse(hdc, lfx - 3, lfy - 2, lfx + 3, lfy + 2);
     Ellipse(hdc, rfx - 3, rfy - 2, rfx + 3, rfy + 2);
     SelectObject(hdc, prev); DeleteObject(foot_b);
 
-    HBRUSH pants_b = CreateSolidBrush(RGB(110, 85, 55)); prev = SelectObject(hdc, pants_b);
-    POINT pants[] = { {sx - 6, sy}, {sx + 6, sy}, {sx + 5, sy + 10}, {sx + 2, sy + 8}, {sx, sy + 10}, {sx - 2, sy + 8}, {sx - 5, sy + 10} };
+    HBRUSH pants_b = CreateSolidBrush(cloth); prev = SelectObject(hdc, pants_b);
+    POINT pants[] = { {sx - 6, sy}, {sx + 6, sy}, {sx + 5, sy + 9}, {sx + 1, sy + 9}, {sx, sy + 7}, {sx - 1, sy + 9}, {sx - 5, sy + 9} };
     Polygon(hdc, pants, 7); SelectObject(hdc, prev); DeleteObject(pants_b);
 
     HBRUSH shirt_b = CreateSolidBrush(RGB(225, 225, 215)); prev = SelectObject(hdc, shirt_b);

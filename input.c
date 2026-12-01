@@ -501,11 +501,12 @@ void ProcessGamepadInput(void) {
             fx race_mult = GetRaceSpeedMultiplier();
             fx speed = FxMul(FxMul(FxMul(FX(0.15), race_mult), WeightSpeedFactor()), FxI(1) + FX(0.02) * stat_spent[1]); if (speed < FX(0.01)) speed = FxI(0);
             if (speed <= FxI(0)) strcpy(arpg_action_log, "OVERLOADED: Too heavy to move! Drop something.");
-            if (HeroMounted()) speed = FxMul(speed, FX(2.2)); // the horse does the running: no stamina spent
-            else if (running && !HeroExhausted()) { speed = FxMul(speed, FX(1.6)); player_stamina -= FX(0.15); }
-            if (HeroExhausted()) speed = FxMul(speed, FX(0.6));
+            // Sprint and exhaustion stay close to the walking pace: sprinting helps you
+            // cross a screen, not skip it, and tired legs only drag a little.
+            if (HeroMounted()) speed = FxMul(speed, FX(1.6)); // the horse does the running: no stamina spent
+            else if (running && !HeroExhausted()) { speed = FxMul(speed, FX(1.3)); player_stamina -= FX(0.15); }
+            if (!HeroMounted() && (HeroExhausted() || player_stamina <= FxI(0))) speed = FxMul(speed, FX(0.8)); // one penalty, never stacked
             if (player_stamina <= FxI(0)) {
-                speed = FxMul(speed, FX(0.6)); // exhausted: can still walk, just slower
                 strcpy(arpg_action_log, "Exhausted! Rest to recover stamina.");
             } else {
                 player_stamina -= FX(0.035); // walking barely tires you; a full bar lasts about a minute

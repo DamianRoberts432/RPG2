@@ -161,7 +161,7 @@ static void DailyGrowth(void) {
             continue;
         }
         Grow(v, 6);
-        if (v->stage < 3 && Hash((unsigned)(i * 977 + GameDayOfYear()) ^ world_seed) % 12 == 0) v->raid = 1;
+        if (v->stage < 3 && (map_poi[v->gy][v->gx] & POI_VILLAGE) && Hash((unsigned)(i * 977 + GameDayOfYear()) ^ world_seed) % 12 == 0) v->raid = 1;
     }
     if (sacked >= 0) {
         char nm[24]; VillageNameAt(vg[sacked].gx, vg[sacked].gy, nm, sizeof(nm));
@@ -231,6 +231,7 @@ void TownGrowthOnEnter(void) {
     if (i >= 0) {
         VillageGrowth *v = &vg[i];
         VillageNameAt(v->gx, v->gy, town_banner, sizeof(town_banner));
+        if (v->raid && !(map_poi[v->gy][v->gx] & POI_VILLAGE)) v->raid = 0; // only villages you have found on your map get raided
         if (v->raid) {
             SpawnRaidBandits(4);
             v->raid = 2;
