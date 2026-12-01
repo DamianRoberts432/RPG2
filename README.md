@@ -311,7 +311,7 @@ Each module has a matching .h with its function prototypes.
 - **Lock-on (L3 / L key):** locks onto the nearest enemy within 8 tiles (red arrow and ring). The hero keeps facing it while you move, so you can strafe and circle it, and swings, spears and arrows aim at it. Press again to let go; it also lets go when the enemy dies, gets 10 tiles away, or you leave the screen.
 - **Wishing wells** on town and village squares: 10 gold once a day for +25% damage for 5 minutes.
 - **Double jump:** press hop (B / J) again on the way down.
-- **3-hit combo:** sword/axe swings within 0.8 s chain overhead, wide side sweep, long thrust (1.5x).
+- **3-hit combo:** sword/axe swings within 0.95 s chain overhead, wide side sweep, long thrust (1.5x).
 - **Quick-use wheel:** hold BACK and tap a D-pad direction to eat or drink one of your first 4 foods/potions.
 - **Barrels** stand against house sides, away from shopkeepers.
 - **Caravans:** villagers in a town offer rides to the 3 nearest towns you've found, 200 gold.
