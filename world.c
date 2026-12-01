@@ -24,15 +24,17 @@ void GenerateVillageNPCs(void) {
     village_light_count = 0;
     int is_market = current_biome == BIOME_CASTLE;
     // Fewer settlements: only about one Prairie screen in three holds a village.
-    static const char *elf_greetings[3] = { "Elf: The stone bridge is older than any king below.", "Elf: Walk softly, the mountain is listening.", "Elf: Few find this valley. Fewer leave it unchanged." };
+    static const char *elf_greetings[3] = { "Elf: These trees were old when your kings were young.", "Elf: Walk softly, the forest is listening.", "Elf: Few find this glade. Fewer leave it unchanged." };
     static const char *dwarf_greetings[3] = { "Dwarf: Mind your head, the hold was cut for us.", "Dwarf: Good stone in these hills. Good ale too.", "Dwarf: Elves? Hmph. Welcome anyway, traveler." };
     int site = in_cave || current_screen_index >= 20000 ? (in_cave && cave_is_hold ? SITE_DWARF : SITE_NONE) : WorldSiteAt(screen_grid_x, screen_grid_y);
     if (site == SITE_DWARF && !in_cave) site = SITE_NONE; // dwarf holds lie in the cave below, not on the slopes
-    village_dwarves = site == SITE_DWARF;
+    village_dwarves = site == SITE_DWARF || (site == SITE_DWARF_TOWN && in_cave == 0);
     village_elves = site == SITE_ELF && in_cave == 0;
-    if (!is_market && site != SITE_VILLAGE && site != SITE_DWARF && site != SITE_ELF) return;
-    if (village_elves) // a level green in the valley: the loose rocks are cleared, the pines stay
+    if (!is_market && site != SITE_VILLAGE && site != SITE_DWARF && site != SITE_ELF && site != SITE_DWARF_TOWN) return;
+    if (site == SITE_DWARF_TOWN) // a level shelf on the slope: the loose rocks are cleared
         for (int r = 6 + MAP_MID; r <= 24 + MAP_MID; r++) for (int c = 5 + MAP_MID; c <= 25 + MAP_MID; c++) if (VISUAL_MAP[r][c] == 1 || VISUAL_MAP[r][c] == 3) VISUAL_MAP[r][c] = 0;
+    if (village_elves) // a glade among the trees: the middle is open, a few old trees stand in it
+        for (int r = 7 + MAP_MID; r <= 23 + MAP_MID; r++) for (int c = 6 + MAP_MID; c <= 24 + MAP_MID; c++) if (VISUAL_MAP[r][c] == 11 && ((r * 7 + c * 3) % 11 || (r > 8 + MAP_MID && r < 21 + MAP_MID && c > 8 + MAP_MID && c < 22 + MAP_MID))) VISUAL_MAP[r][c] = 0;
     if (in_cave) { // a great hall cut into the rock, with four pillars
         static const int pr[4] = { 9, 9, 21, 21 }, pc[4] = { 7, 23, 7, 23 };
         for (int r = 8 + MAP_MID; r <= 22 + MAP_MID; r++) for (int c = 6 + MAP_MID; c <= 24 + MAP_MID; c++) VISUAL_MAP[r][c] = 0;

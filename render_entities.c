@@ -935,21 +935,22 @@ static POINT IsoAt(fx x, fx y, int z) {
 // and windows that glow at night. Its footprint is exactly the solid area.
 static void DrawIsoHome(HDC hdc, fx cx, fx cy, int i) {
     fx x0 = cx - HOME_HALF_X, x1 = cx + HOME_HALF_X, y0 = cy - HOME_HALF_Y, y1 = cy + HOME_HALF_Y, e = FX(0.15);
-    const int H = 58, R = village_elves && i < 4 ? 126 : 104; // elven homes: steep green roofs on pale stone
+    int elf = village_elves && i < 4, dwarf = village_dwarves && i < 4;
+    const int H = dwarf ? 50 : 58, R = elf ? 126 : dwarf ? 88 : 104; // elven homes: steep green roofs on pale stone; dwarf homes: low slate on grey stone
     int night = FxAbs(FxSin(day_night_cycle_accumulator)) < FX(0.35);
     static const COLORREF roofs[4] = { RGB(196, 152, 74), RGB(170, 70, 50), RGB(120, 110, 100), RGB(186, 140, 70) };
     static const COLORREF elf_roofs[4] = { RGB(70, 130, 110), RGB(92, 140, 118), RGB(62, 116, 122), RGB(100, 134, 94) };
-    COLORREF roof = i < 4 ? (village_elves ? elf_roofs[i & 3] : roofs[i & 3]) : HomeRoofColor(player_home[4]), roof_back = RGB(GetRValue(roof) * 4 / 5, GetGValue(roof) * 4 / 5, GetBValue(roof) * 4 / 5);
-    int elf = village_elves && i < 4;
-    COLORREF timber = elf ? RGB(118, 140, 112) : RGB(95, 62, 36), glass = night ? RGB(255, 205, 110) : RGB(150, 185, 210);
+    static const COLORREF dwarf_roofs[4] = { RGB(84, 88, 98), RGB(100, 92, 86), RGB(72, 80, 90), RGB(106, 98, 86) };
+    COLORREF roof = elf ? elf_roofs[i & 3] : dwarf ? dwarf_roofs[i & 3] : i < 4 ? roofs[i & 3] : HomeRoofColor(player_home[4]), roof_back = RGB(GetRValue(roof) * 4 / 5, GetGValue(roof) * 4 / 5, GetBValue(roof) * 4 / 5);
+    COLORREF timber = elf ? RGB(118, 140, 112) : dwarf ? RGB(66, 54, 44) : RGB(95, 62, 36), glass = night ? RGB(255, 205, 110) : RGB(150, 185, 210);
     POINT back[] = { IsoAt(x0 - e, y0 - e, H - 6), IsoAt(x1 + e, y0 - e, H - 6), IsoAt(x1 + e, cy, R), IsoAt(x0 - e, cy, R) };
     BrushPoly(hdc, roof_back, back, 4);
     POINT chim[] = { IsoAt(x0 + FX(0.45), y0 + FX(0.3), 76), IsoAt(x0 + FX(0.75), y0 + FX(0.3), 76), IsoAt(x0 + FX(0.75), y0 + FX(0.3), 122), IsoAt(x0 + FX(0.45), y0 + FX(0.3), 122) };
     BrushPoly(hdc, RGB(125, 125, 130), chim, 4);
     POINT gable[] = { IsoAt(x1, y0, 0), IsoAt(x1, y1, 0), IsoAt(x1, y1, H), IsoAt(x1, cy, R), IsoAt(x1, y0, H) };
-    BrushPoly(hdc, elf ? RGB(184, 184, 172) : RGB(170, 130, 88), gable, 5);
+    BrushPoly(hdc, elf ? RGB(184, 184, 172) : dwarf ? RGB(122, 116, 108) : RGB(170, 130, 88), gable, 5);
     POINT front[] = { IsoAt(x0, y1, 0), IsoAt(x1, y1, 0), IsoAt(x1, y1, H), IsoAt(x0, y1, H) };
-    BrushPoly(hdc, elf ? RGB(212, 210, 196) : i < 4 ? RGB(208, 172, 122) : HomeWallColor(player_home[4]), front, 4);
+    BrushPoly(hdc, elf ? RGB(212, 210, 196) : dwarf ? RGB(150, 142, 130) : i < 4 ? RGB(208, 172, 122) : HomeWallColor(player_home[4]), front, 4);
     POINT a = IsoAt(x0, y1, H / 2), b = IsoAt(x1, y1, H / 2), c0 = IsoAt(x1, y1, 0), c1 = IsoAt(x1, y1, H);
     PenLine(hdc, 2, timber, a.x, a.y, b.x, b.y);
     PenLine(hdc, 3, timber, c0.x, c0.y, c1.x, c1.y);

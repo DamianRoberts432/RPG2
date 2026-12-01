@@ -190,13 +190,20 @@ void GenerateWholeWorld(uint32_t seed) {
         if (bj < 0) break;
         Highway(bi, bj); linked[bj] = 1;
     }
-    // Elven villages in quiet mountain valleys, picked by hash rather than rand()
-    // so every older site and road stays where it was, and never on a highway. Picked before smoothing,
-    // which a save's seen screens change, and locked by it, so a village stays put.
+    // Dwarf villages on quiet mountain slopes and elven villages deep in the forests,
+    // picked by hash rather than rand() so every older site and road stays where it
+    // was, and never on a highway. Picked before smoothing, which a save's seen
+    // screens change, and locked by it, so a village stays put.
     for (int y = 1, n = 0; y < WG - 1 && n < 8; y++) for (int x = 1; x < WG - 1 && n < 8; x++) {
         unsigned h = ((unsigned)(y * WG + x) * 2654435761u) ^ seed; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
         int seen_other = keep[y][x] && (keep[y][x] & 0x7F) - 1 != BIOME_MOUNTAIN;
         if (h % 7u || world_biome[y][x] != BIOME_MOUNTAIN || seen_other || world_road[y][x] || !FarFromSites(x, y, 4) || MountainIsPeak(y * WG + x) || MountainHasCave(y * WG + x)) continue;
+        world_site[y][x] = SITE_DWARF_TOWN; n++;
+    }
+    for (int y = 1, n = 0; y < WG - 1 && n < 8; y++) for (int x = 1; x < WG - 1 && n < 8; x++) {
+        unsigned h = ((unsigned)(y * WG + x) * 2246822519u) ^ seed ^ 0xE1F5u; h ^= h >> 15; h *= 2654435761u; h ^= h >> 13;
+        int seen_other = keep[y][x] && (keep[y][x] & 0x7F) - 1 != BIOME_FOREST;
+        if (h % 9u || world_biome[y][x] != BIOME_FOREST || seen_other || world_road[y][x] || !FarFromSites(x, y, 4)) continue;
         world_site[y][x] = SITE_ELF; n++;
     }
     // Smooth last, around sites and seen screens, so a seed's towns and roads
