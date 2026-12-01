@@ -1,4 +1,5 @@
 #include "game.h"
+#include "worldmap.h"
 #include <math.h>
 #include <string.h>
 
@@ -194,6 +195,10 @@ void GenerateWholeWorld(uint32_t seed) {
     // picked by hash rather than rand() so every older site and road stays where it
     // was, and never on a highway. Picked before smoothing, which a save's seen
     // screens change, and locked by it, so a village stays put.
+    // Mountain villages a save already found where the older rules put them stay,
+    // now dwarven, and the block picks keep clear of them.
+    for (int y = 1; y < WG - 1; y++) for (int x = 1; x < WG - 1; x++)
+        if ((map_poi[y][x] & POI_VILLAGE) && !world_site[y][x] && world_biome[y][x] == BIOME_MOUNTAIN && !world_road[y][x]) world_site[y][x] = SITE_DWARF_TOWN;
     // One candidate per 4x4 block, kept 1 cell in from its edges, so two picks are
     // always at least 3 apart. Each kind's picks are judged against the older sites
     // (elves also against the dwarves) and placed after, so no village's verdict
