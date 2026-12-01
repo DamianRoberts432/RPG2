@@ -7,7 +7,7 @@
 void GetIsoCoords(fx cx, fx cy, int *sx, int *sy);
 COLORREF GetTileColor(uint8_t id, int side);
 void DrawFlowingRiver(HDC hdc, int sx, int sy, int tile_seed);
-void InjectDynamicGlowPass(HDC hdc, int hx, int hy, int radius, COLORREF light_color);
+void InjectDynamicGlowPass(HDC hdc, int hx, int hy, int radius, COLORREF light_color, int alpha);
 void DrawInteractiveTorches(HDC hdc, int sx, int sy);
 void DrawCampfires(HDC hdc);
 void DrawLowPolyTree(HDC hdc, int sx, int sy, int tile_seed);

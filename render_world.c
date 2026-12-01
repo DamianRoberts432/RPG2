@@ -170,11 +170,40 @@ void DrawShoreFoam(HDC hdc, int c, int r, int sx, int sy) {
     SelectObject(hdc, op); SelectObject(hdc, old); DeleteObject(foam);
 }
 
-void InjectDynamicGlowPass(HDC hdc, int hx, int hy, int radius, COLORREF light_color) {
-    HBRUSH glow_brush = CreateSolidBrush(light_color); HGDIOBJ old_brush = SelectObject(hdc, glow_brush);
-    HRGN glow_region = CreateEllipticRgn(hx - radius, hy - radius / 2, hx + radius, hy + radius / 2);
-    FrameRgn(hdc, glow_region, glow_brush, 2, 1);
-    DeleteObject(glow_region); SelectObject(hdc, old_brush); DeleteObject(glow_brush);
+// A soft see-through pool of light: brightest at the centre, fading to nothing
+// at the edge, so it reads as a glow and never as a ring. One small cached
+// 64x32 sprite per colour (at most 4), stretched and blended like a Saturn VDP1
+// half-transparent sprite.
+void InjectDynamicGlowPass(HDC hdc, int hx, int hy, int radius, COLORREF light_color, int alpha) {
+    enum { GW = 64, GH = 32, GN = 4 };
+    static HDC gdc[GN]; static HBITMAP gbm[GN]; static COLORREF gcol[GN]; static int gused;
+    if (radius < 2 || alpha <= 0) return;
+    int k = 0;
+    while (k < gused && gcol[k] != light_color) k++;
+    if (k == gused) {
+        if (gused == GN) k = 0; // table full: share the first colour rather than grow
+        BITMAPINFO bi = { { sizeof(BITMAPINFOHEADER), GW, -GH, 1, 32, BI_RGB, 0, 0, 0, 0, 0 } };
+        void *bits = NULL; gbm[k] = CreateDIBSection(hdc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+        if (!gbm[k] || !bits) return;
+        unsigned char *px = (unsigned char *)bits;
+        for (int j = 0; j < GH; j++) for (int i = 0; i < GW; i++, px += 4) {
+            fx dx = FxI(2 * i - GW + 1) / GW, dy = FxI(2 * j - GH + 1) / GH, d2 = FxMul(dx, dx) + FxMul(dy, dy);
+            fx f = d2 < FX(1.0) ? FX(1.0) - d2 : FX(0.0);
+            int a = FxTrunc(FxMul(FxMul(f, f), FX(255.0))); // premultiplied for AC_SRC_ALPHA
+            px[0] = (unsigned char)(GetBValue(light_color) * a / 255);
+            px[1] = (unsigned char)(GetGValue(light_color) * a / 255);
+            px[2] = (unsigned char)(GetRValue(light_color) * a / 255);
+            px[3] = (unsigned char)a;
+        }
+        gdc[k] = CreateCompatibleDC(hdc); SelectObject(gdc[k], gbm[k]); gcol[k] = light_color; gused++;
+    }
+    BLENDFUNCTION bf = { AC_SRC_OVER, 0, (BYTE)(alpha > 255 ? 255 : alpha), AC_SRC_ALPHA };
+    AlphaBlend(hdc, hx - radius, hy - radius / 2, 2 * radius, radius, gdc[k], 0, 0, GW, GH, bf);
+}
+
+// Firelight breathes slowly: one swell about every 4 seconds, not a flicker.
+static fx SlowFirePulse(int seed) {
+    return FxSinTurn(FxTurn64((int64_t)FxBits(world_tick) + FxI(seed)));
 }
 
 void DrawInteractiveTorches(HDC hdc, int sx, int sy) {
@@ -182,11 +211,11 @@ void DrawInteractiveTorches(HDC hdc, int sx, int sy) {
         int tsx = sx + (side * 28); int tsy = sy + 4;
         RECT iron_bracket = { tsx - 3, tsy + 2, tsx + 3, tsy + 16 };
         HBRUSH iron_b = CreateSolidBrush(RGB(45, 48, 55)); FillRect(hdc, &iron_bracket, iron_b); DeleteObject(iron_b);
-        int flicker = FxTrunc(FxSinTurn(FxTurn64((int64_t)FxBits(world_tick) * 14 + FxI(side))) * 3);
+        int flicker = FxTrunc(FxSinTurn(FxTurn64((int64_t)FxBits(world_tick) * 6 + FxI(side))) * 3);
         HBRUSH fire_b = CreateSolidBrush(RGB(255, 130 + flicker * 20, 20));
         RECT fire_core = { tsx - 4, tsy - 6 + flicker, tsx + 4, tsy + 4 };
         FillRect(hdc, &fire_core, fire_b); DeleteObject(fire_b);
-        InjectDynamicGlowPass(hdc, tsx, tsy, 24 + flicker, RGB(255, 160, 40));
+        InjectDynamicGlowPass(hdc, tsx, tsy, 26, RGB(255, 160, 40), 70 + FxTrunc(SlowFirePulse(side) * 15));
     }
 }
 
@@ -201,13 +230,13 @@ void DrawCampfires(HDC hdc) {
         FillRect(hdc, &log1, log_b); FillRect(hdc, &log2, log_b);
         SelectObject(hdc, old); DeleteObject(log_b);
 
-        int flick = FxTrunc(FxSinTurn(FxTurn64((int64_t)FxBits(world_tick) * 16 + FxI(i))) * 4);
+        InjectDynamicGlowPass(hdc, csx, csy + 2, 56, RGB(255, 150, 50), 100 + FxTrunc(SlowFirePulse(i) * 25));
+        int flick = FxTrunc(FxSinTurn(FxTurn64((int64_t)FxBits(world_tick) * 6 + FxI(i))) * 3);
         HBRUSH fire_b = CreateSolidBrush(RGB(255, 140 + flick * 15, 30)); HGDIOBJ prev_fire = SelectObject(hdc, fire_b);
         POINT flame[] = {{csx, csy - 14 + flick}, {csx + 6, csy + 2}, {csx - 6, csy + 2}};
         Polygon(hdc, flame, 3);
         SelectObject(hdc, prev_fire); DeleteObject(fire_b);
 
-        InjectDynamicGlowPass(hdc, csx, csy, 50 + flick * 2, RGB(255, 180, 50));
         if (IsNearPoint(campfires[i].x, campfires[i].y, FxI(2))) {
             char label[40];
             sprintf(label, "Wood %d/%d  [X] add", CampfireWoodCount(i), CAMPFIRE_MAX_WOOD);
@@ -1085,7 +1114,7 @@ void DrawNightDarkness(HDC hdc) {
         ldc = CreateCompatibleDC(hdc); SelectObject(ldc, lbmp);
     }
     fx lx[NL], ly[NL], lr[NL]; int fire[NL], n = 0, sx, sy;
-    fx flick = FxI(1) + FxMul(FX(0.05), FxSinTurn(FxTurn64((int64_t)FxBits(world_tick) * 15)));
+    fx flick = FxI(1) + FxMul(FX(0.04), SlowFirePulse(0));
     GetIsoCoords(player_x, player_y, &sx, &sy);
     lx[n] = FxI(sx); ly[n] = FxI(sy + TILE_HEIGHT / 2); lr[n] = RaceVisionTiles(); fire[n++] = 0;
     for (int i = 0; i < MAX_CAMPFIRES; i++) {
