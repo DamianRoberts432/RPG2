@@ -100,7 +100,7 @@ void SpawnWorldLife(void) {
     int night = h >= 21 || h < 6;
     int site = WorldSiteAt(screen_grid_x, screen_grid_y), road = WorldRoadBits(screen_grid_x, screen_grid_y);
     if (current_biome == BIOME_RIVER) { AddBridge(MAP_SIZE / 3 + (int)(LifeRand() % 6)); AddBridge(2 * MAP_SIZE / 3 + (int)(LifeRand() % 6)); }
-    if (site == SITE_ELF) AddArch(27 + MAP_MID, 15 + MAP_MID, 1); // over the way into the village
+    if (site == SITE_ELF || site == SITE_DWARF_TOWN) AddArch(27 + MAP_MID, 15 + MAP_MID, site == SITE_ELF); // over the way into the village
     else if (current_biome == BIOME_MOUNTAIN && site == SITE_NONE && !MountainIsPeak(current_screen_index) && LifeRand() % 2)
         AddArch(22 + (int)(LifeRand() % 20), 20 + (int)(LifeRand() % 24), 0); // a stone bridge over the pass
     if (current_biome == BIOME_OCEAN || (current_biome == BIOME_LAKE && LifeRand() % 2)) return;
@@ -367,7 +367,8 @@ void DrawWildlife(HDC hdc) {
 }
 
 // Stone arch bridges: a deck on two pillars, high enough to walk under. They
-// span mountain passes, and an elven village has a pale one over its way in.
+// span mountain passes, a dwarf village has one over its way in, and an elven
+// village in the forest a pale one.
 // The deck is drawn after everything on the ground, so whatever passes under
 // it, the hero included, goes into its shade and behind it.
 static int Overpass(int i, int *row, int *c0, int *c1, int *elven) {
