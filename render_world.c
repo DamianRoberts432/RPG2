@@ -302,7 +302,7 @@ void DrawBigCrown(HDC hdc, int sx, int sy, int tile_seed) {
     sx += TreeSwayPx(tile_seed); sy -= TreeTallPx(tile_seed); // stacked on the canopy below, swaying with it
     fx depth = FxI(c + r) - (player_x + player_y), across = FxI(c - r) - (player_x - player_y);
     int lacy = depth > FX(0.3) && depth < FxI(5) && across > -FX(2.5) && across < FX(2.5); // hero just behind: see-through leaves
-    HPEN ink = CreatePen(PS_SOLID, 1, RGB(24, 48, 28)); HGDIOBJ op = SelectObject(hdc, ink); // outlined like the cacti
+    HPEN ink = InkPen(RGB(24, 48, 28)); HGDIOBJ op = SelectObject(hdc, ink); // outlined like the cacti
     if (!broad) { // a pine giant: three more tiers of the same pine, tapering to a point
         int heights[] = { -10, -20, -30 }, widths[] = { 16, 12, 8 };
         COLORREF shades[] = { RGB(55, 125, 45), RGB(75, 150, 60), RGB(95, 180, 75) };
@@ -369,7 +369,7 @@ void DrawLowPolyTree(HDC hdc, int sx, int sy, int tile_seed) {
     }
     int wind_strength = abs(wind_dir);
     int sway_phase = (FxMulI(world_tick, FxI(2)) + tile_seed) & 31;
-    HPEN ink = CreatePen(PS_SOLID, 1, RGB(24, 48, 28)); HGDIOBJ old_ink = SelectObject(hdc, ink); // outlined like the cacti
+    HPEN ink = InkPen(RGB(24, 48, 28)); HGDIOBJ old_ink = SelectObject(hdc, ink); // outlined like the cacti
     int root_x = sx; // the trunk stays rooted; only the canopy sways
     sx += TreeSwayPx(tile_seed);
     int lean = (sx - root_x) / 2;
@@ -505,13 +505,18 @@ void DrawGrassTuft(HDC hdc, int sx, int sy, int seed) {
     if (abs(sx - hx) < 22 && abs(sy - hy) < 16) lean += sx >= hx ? 4 : -4; // pushed aside as the hero walks through
     static const int base_dx[5] = { -3, -1, 0, 2, 3 }, tip_dx[5] = { -5, -2, 0, 2, 5 }, height[5] = { 6, 9, 10, 8, 6 };
     int tall = seed % 3; // a little variety in height
-    HPEN pa = CreatePen(PS_SOLID, 1, a), pb = CreatePen(PS_SOLID, 1, b), ink = CreatePen(PS_SOLID, 1, RGB(22, 24, 18));
+    static HPEN pa, pb, ink; static COLORREF had_a = 1, had_b = 1; static int had_look = -1; // made once per colour set, not per tuft
+    if (a != had_a || b != had_b || look_natural != had_look) {
+        if (pa) { DeleteObject(pa); DeleteObject(pb); DeleteObject(ink); }
+        pa = CreatePen(PS_SOLID, 1, a); pb = CreatePen(PS_SOLID, 1, b); ink = CreatePen(PS_SOLID, 1, RGB(22, 24, 18));
+        had_a = a; had_b = b; had_look = look_natural;
+    }
     HGDIOBJ old = SelectObject(hdc, pa);
     for (int k = 0; k < 5; k++) { SelectObject(hdc, k & 1 ? pb : pa); MoveToEx(hdc, sx + base_dx[k], sy + 9, NULL); LineTo(hdc, sx + tip_dx[k] + lean, sy + 9 - height[k] - tall); }
     SelectObject(hdc, ink);
     MoveToEx(hdc, sx - 2, sy + 9, NULL); LineTo(hdc, sx - 3 + lean, sy + 3 - tall);
     MoveToEx(hdc, sx + 1, sy + 9, NULL); LineTo(hdc, sx + 3 + lean, sy + 4 - tall);
-    SelectObject(hdc, old); DeleteObject(pa); DeleteObject(pb); DeleteObject(ink);
+    SelectObject(hdc, old);
 }
 
 void DrawGroundSceneryDecals(HDC hdc, int sx, int sy, int type, int seed) {
@@ -576,7 +581,7 @@ void DrawGroundSceneryDecals(HDC hdc, int sx, int sy, int type, int seed) {
             return;
         }
         HBRUSH cactus = CreateSolidBrush(RGB(60, 140, 90)); HGDIOBJ old = SelectObject(hdc, cactus);
-        HPEN edge = CreatePen(PS_SOLID, 1, RGB(35, 95, 60)); HGDIOBJ old_p = SelectObject(hdc, edge);
+        HPEN edge = InkPen(RGB(35, 95, 60)); HGDIOBJ old_p = SelectObject(hdc, edge);
         RoundRect(hdc, sx - 4, sy - 26, sx + 4, sy + 9, 8, 8);
         RoundRect(hdc, sx - 12, sy - 6, sx - 3, sy - 1, 4, 4); RoundRect(hdc, sx - 12, sy - 18, sx - 7, sy - 3, 5, 5);
         RoundRect(hdc, sx + 3, sy - 11, sx + 11, sy - 6, 4, 4); RoundRect(hdc, sx + 7, sy - 22, sx + 12, sy - 8, 5, 5);
@@ -895,15 +900,13 @@ void CycleCameraZoom(void) {
     sprintf(arpg_action_log, "VIEW: %s zoom.", names[zoom_index]);
 }
 void ApplyCameraZoom(HDC hdc, fx zoom) {
-    HDC copy_dc = CreateCompatibleDC(hdc);
-    HBITMAP copy_bmp = CreateCompatibleBitmap(hdc, WINDOW_WIDTH, WINDOW_HEIGHT);
-    HGDIOBJ old_bmp = SelectObject(copy_dc, copy_bmp);
+    static HDC copy_dc; // one frame-sized copy, made once
+    if (!copy_dc) { copy_dc = CreateCompatibleDC(hdc); SelectObject(copy_dc, CreateCompatibleBitmap(hdc, WINDOW_WIDTH, WINDOW_HEIGHT)); }
     BitBlt(copy_dc, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, hdc, 0, 0, SRCCOPY);
     int src_w = FxTrunc(FxDiv(FxI(WINDOW_WIDTH), zoom)), src_h = FxTrunc(FxDiv(FxI(WINDOW_HEIGHT), zoom));
     SetStretchBltMode(hdc, COLORONCOLOR);
     StretchBlt(hdc, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, copy_dc,
                (WINDOW_WIDTH - src_w) / 2, (WINDOW_HEIGHT - src_h) / 2, src_w, src_h, SRCCOPY);
-    SelectObject(copy_dc, old_bmp); DeleteObject(copy_bmp); DeleteDC(copy_dc);
 }
 
 // AFK camera: after AFK_DELAY_MS with no input the view eases into a closer
@@ -950,14 +953,24 @@ void FillWindowAlpha(HDC hdc, COLORREF color, int alpha) {
     RECT all = { 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT };
     HBRUSH b = CreateSolidBrush(color);
     if (alpha >= 255) { FillRect(hdc, &all, b); DeleteObject(b); return; }
-    HDC src = CreateCompatibleDC(hdc);
-    HBITMAP bmp = CreateCompatibleBitmap(hdc, 1, 1);
-    HGDIOBJ old = SelectObject(src, bmp);
-    RECT px = { 0, 0, 1, 1 };
-    FillRect(src, &px, b);
-    BLENDFUNCTION blend = { AC_SRC_OVER, 0, (BYTE)alpha, 0 };
-    AlphaBlend(hdc, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, src, 0, 0, 1, 1, blend);
-    SelectObject(src, old); DeleteObject(bmp); DeleteDC(src); DeleteObject(b);
+    DeleteObject(b);
+    // A kept window-sized sheet of the colour, refilled only when the colour changes:
+    // a 1:1 blend of it is far quicker than stretching a single pixel.
+    static HDC tint_dc; static uint32_t *tint_px; static COLORREF tint_c = 0xffffffff;
+    if (!tint_dc) {
+        BITMAPINFO bi = { { sizeof(BITMAPINFOHEADER), WINDOW_WIDTH, -WINDOW_HEIGHT, 1, 32, BI_RGB, 0, 0, 0, 0, 0 } };
+        HBITMAP bm = CreateDIBSection(hdc, &bi, DIB_RGB_COLORS, (void **)&tint_px, NULL, 0);
+        if (!bm || !tint_px) { if (bm) DeleteObject(bm); return; }
+        tint_dc = CreateCompatibleDC(hdc); SelectObject(tint_dc, bm);
+    }
+    COLORREF c = PalColor(color);
+    if (c != tint_c) {
+        uint32_t v = 0xff000000u | ((uint32_t)GetRValue(c) << 16) | ((uint32_t)GetGValue(c) << 8) | GetBValue(c);
+        for (int i = 0; i < WINDOW_WIDTH * WINDOW_HEIGHT; i++) tint_px[i] = v;
+        tint_c = c;
+    }
+    BLENDFUNCTION blend = { AC_SRC_OVER, 0, (BYTE)alpha, AC_SRC_ALPHA };
+    AlphaBlend(hdc, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, tint_dc, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, blend);
 }
 
 void DrawRainZones(HDC hdc) {
@@ -1051,11 +1064,11 @@ void DrawNightDarkness(HDC hdc) {
     fx night = current_biome == BIOME_CAVE ? FxI(1) : FxDiv(FX(0.55) - light, FX(0.35));
     if (night <= FxI(0)) return;
     if (night > FxI(1)) night = FxI(1);
-    enum { LW = (WINDOW_WIDTH + 3) / 4, LH = (WINDOW_HEIGHT + 3) / 4, NL = 1 + MAX_CAMPFIRES + MAX_VILLAGE_LIGHTS };
-    static HDC ldc; static HBITMAP lbmp; static uint32_t *px;
+    enum { LW = (WINDOW_WIDTH + 7) / 8, LH = (WINDOW_HEIGHT + 7) / 8, NL = 1 + MAX_CAMPFIRES + MAX_VILLAGE_LIGHTS };
+    static HDC ldc; static HBITMAP lbmp; static uint32_t *px, low[LW * LH];
     if (!ldc) {
         BITMAPINFO bi = { 0 };
-        bi.bmiHeader.biSize = sizeof(bi.bmiHeader); bi.bmiHeader.biWidth = LW; bi.bmiHeader.biHeight = -LH;
+        bi.bmiHeader.biSize = sizeof(bi.bmiHeader); bi.bmiHeader.biWidth = WINDOW_WIDTH; bi.bmiHeader.biHeight = -WINDOW_HEIGHT;
         bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
         lbmp = CreateDIBSection(hdc, &bi, DIB_RGB_COLORS, (void **)&px, NULL, 0);
         if (!lbmp) return;
@@ -1078,7 +1091,7 @@ void DrawNightDarkness(HDC hdc) {
     fx inv[NL]; // 1 / light radius in pixels, so the per-texel loop only multiplies
     for (int i = 0; i < n; i++) inv[i] = FxDiv(FxI(1), FxMul(lr[i], tile_px));
     for (int y = 0; y < LH; y++) for (int x = 0; x < LW; x++) {
-        fx wx = x * FxI(4) + FxI(2), wy = y * FxI(4) + FxI(2), dark = FxI(1), warm = FxI(0);
+        fx wx = x * FxI(8) + FxI(4), wy = y * FxI(8) + FxI(4), dark = FxI(1), warm = FxI(0);
         for (int i = 0; i < n; i++) {
             fx dx = FxMul(wx - lx[i], inv[i]), dy = FxMul((wy - ly[i]) * 2, inv[i]), d2 = FxMul(dx, dx) + FxMul(dy, dy);
             if (d2 >= FxI(1)) continue;
@@ -1088,10 +1101,16 @@ void DrawNightDarkness(HDC hdc) {
         }
         int ad = FxTrunc(FxMul(dark, night) * 165), aw = FxTrunc(FxMul(warm > FxI(1) ? FxI(1) : warm, night) * 80), a = ad + aw;
         if (a > 255) a = 255;
-        px[y * LW + x] = ((uint32_t)a << 24) | ((uint32_t)(255 * aw / 255) << 16) | ((uint32_t)(150 * aw / 255) << 8) | (uint32_t)(60 * aw / 255);
+        low[y * LW + x] = ((uint32_t)a << 24) | ((uint32_t)(255 * aw / 255) << 16) | ((uint32_t)(150 * aw / 255) << 8) | (uint32_t)(60 * aw / 255);
     }
     BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
-    AlphaBlend(hdc, 0, 0, LW * 4, LH * 4, ldc, 0, 0, LW, LH, bf);
+    for (int y = 0; y < WINDOW_HEIGHT; y++) { // each texel covers its 8x8 block, then one 1:1 blend
+        uint32_t *row = px + y * WINDOW_WIDTH;
+        if (y & 7) { memcpy(row, row - WINDOW_WIDTH, WINDOW_WIDTH * 4); continue; }
+        const uint32_t *src = low + (y >> 3) * LW;
+        for (int x = 0; x < WINDOW_WIDTH; x++) row[x] = src[x >> 3];
+    }
+    AlphaBlend(hdc, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, ldc, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, bf);
 }
 
 // Direction shadows fall, from the sun by day and the moon by night: each light
@@ -1105,23 +1124,29 @@ void SunShadowOffset(fx *ox, fx *oy) {
 
 // Cast tree shadows: every tree throws a long shadow in its own shape (a pointed
 // one for pines, a trunk and a canopy for leafy trees) away from the sun or moon,
-// short at noon and long at dawn and dusk. All of it goes on one layer (a copy of the
-// frame) blended back at a fixed alpha, so the cost is a single blit whatever
+// short at noon and long at dawn and dusk. All of it goes on one layer (a mask of the
+// shadows) blended in at a fixed alpha, so the cost is a single blit whatever
 // the tree count - a Saturn would do the same with one half-transparent pass.
 void DrawCanopyShadows(HDC hdc) {
     if (current_biome == BIOME_CAVE || in_cave) return;
     fx ox, oy; SunShadowOffset(&ox, &oy);
     fx lit = FxAbs(FxSin(day_night_cycle_accumulator));
     int alpha = lit < FX(0.35) ? 45 : current_weather == WEATHER_CLEAR ? 95 : 55;
-    HDC layer = NULL; HBITMAP bmp = NULL; HGDIOBJ old_bmp = NULL, old_br = NULL, old_pen = NULL;
+    HDC layer = NULL; HGDIOBJ old_br = NULL, old_pen = NULL;
+    static HDC keep; static uint32_t *kpx; // one frame-sized layer, made once
     HBRUSH shade = NULL;
     for (int r = 0; r < MAP_SIZE; r++) for (int c = 0; c < MAP_SIZE; c++) {
         if (VISUAL_MAP[r][c] != 11) continue;
         int sx, sy; GetIsoCoords(FxI(c), FxI(r), &sx, &sy);
         if (sx < -TILE_WIDTH * 2 || sx > WINDOW_WIDTH + TILE_WIDTH * 2 || sy < -TILE_HEIGHT * 4 || sy > WINDOW_HEIGHT + TILE_HEIGHT * 2) continue;
         if (!layer) {
-            layer = CreateCompatibleDC(hdc); bmp = CreateCompatibleBitmap(hdc, WINDOW_WIDTH, WINDOW_HEIGHT);
-            old_bmp = SelectObject(layer, bmp); BitBlt(layer, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, hdc, 0, 0, SRCCOPY);
+            if (!keep) {
+                BITMAPINFO bi = { { sizeof(BITMAPINFOHEADER), WINDOW_WIDTH, -WINDOW_HEIGHT, 1, 32, BI_RGB, 0, 0, 0, 0, 0 } };
+                HBITMAP bm = CreateDIBSection(hdc, &bi, DIB_RGB_COLORS, (void **)&kpx, NULL, 0);
+                if (!bm || !kpx) { if (bm) DeleteObject(bm); return; }
+                keep = CreateCompatibleDC(hdc); SelectObject(keep, bm);
+            }
+            layer = keep; memset(kpx, 0, (size_t)WINDOW_WIDTH * WINDOW_HEIGHT * 4);
             shade = CreateSolidBrush(snow_cover > FX(0.5) || current_biome == BIOME_TUNDRA ? RGB(40, 60, 110) : RGB(16, 28, 22)); old_br = SelectObject(layer, shade); old_pen = SelectObject(layer, GetStockObject(NULL_PEN));
         }
         // Each tree's outline as (height above the trunk's foot, half-width) pairs, matching how it is drawn.
@@ -1163,9 +1188,12 @@ void DrawCanopyShadows(HDC hdc) {
     }
     if (!layer) return;
     SelectObject(layer, old_pen); SelectObject(layer, old_br); DeleteObject(shade);
-    BLENDFUNCTION bf = { AC_SRC_OVER, 0, (BYTE)alpha, 0 };
+    GdiFlush();
+    COLORREF sc = PalColor(snow_cover > FX(0.5) || current_biome == BIOME_TUNDRA ? RGB(40, 60, 110) : RGB(16, 28, 22));
+    uint32_t v = ((uint32_t)alpha << 24) | ((uint32_t)(GetRValue(sc) * alpha / 255) << 16) | ((uint32_t)(GetGValue(sc) * alpha / 255) << 8) | (uint32_t)(GetBValue(sc) * alpha / 255);
+    for (int i = 0; i < WINDOW_WIDTH * WINDOW_HEIGHT; i++) kpx[i] = kpx[i] ? v : 0; // shadow pixels become see-through shade
+    BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
     AlphaBlend(hdc, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, layer, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, bf);
-    SelectObject(layer, old_bmp); DeleteObject(bmp); DeleteDC(layer);
 }
 
 // Doorways and archways: walking up to a cottage door, the camera eases in and

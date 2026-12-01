@@ -481,6 +481,7 @@ extern int cam_y;
 #include "quests.h"
 #include "update.h"
 #include "sound.h"
+#include "palette.h"
 #include "worldgen.h"
 
 extern char town_banner[48];

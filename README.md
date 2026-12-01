@@ -21,7 +21,7 @@ where /r "%LOCALAPPDATA%\Microsoft\WinGet\Packages" gcc.exe
 ```
 
 On this PC it is:
-& "C:\Users\livid\Desktop\mingw64\bin\gcc.exe" *.c -o game.exe -lgdi32 -lxinput -lmsimg32
+& "C:\Users\livid\Desktop\mingw64\bin\gcc.exe" -O2 *.c -o game.exe -lgdi32 -lxinput -lmsimg32
 .\game.exe
 
 
@@ -51,7 +51,7 @@ C:\Users\D\AppData\Local\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.U
 Or, if you did the optional PATH step:
 
 ```
-gcc *.c -o game.exe -lgdi32 -lxinput -lmsimg32
+gcc -O2 *.c -o game.exe -lgdi32 -lxinput -lmsimg32
 ```
 
 `*.c` compiles every source file. The explicit equivalent is:
