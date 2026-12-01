@@ -203,24 +203,28 @@ void GenerateWholeWorld(uint32_t seed) {
         if (h % 7u || !(map_poi[y][x] & POI_VILLAGE) || world_site[y][x] || world_biome[y][x] != BIOME_MOUNTAIN || world_road[y][x] || MountainIsPeak(y * WG + x) || MountainHasCave(y * WG + x)) continue;
         world_site[y][x] = SITE_DWARF_TOWN;
     }
-    // One candidate per 4x4 block, kept 1 cell in from its edges, so two picks are
-    // always at least 3 apart. Each kind's picks are judged against the older sites
-    // (elves also against the dwarves) and placed after, so no village's verdict
-    // depends on another of its kind.
+    // One candidate per 4x4 block, kept 1 cell in from its edges, so two picks of a
+    // kind are always at least 3 apart. Every pick is judged against the older sites
+    // only and placed after, so no village's verdict depends on another's. Where an
+    // elf and a dwarf pick crowd each other, the dwarves make way for an elven
+    // village the save has already found, and the elves make way otherwise.
     static unsigned char pick[WG][WG];
-    for (int k = 0; k < 2; k++) {
-        memset(pick, 0, sizeof(pick));
-        for (int by = 0; by < WG / 4; by++) for (int bx = 0; bx < WG / 4; bx++) {
-            unsigned h = ((unsigned)(by * 16 + bx) * 2654435761u) ^ seed ^ (k ? 0xE1F5u : 0u); h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
-            int x = bx * 4 + 1 + (int)(h & 1), y = by * 4 + 1 + (int)((h >> 1) & 1), want = k ? BIOME_FOREST : BIOME_MOUNTAIN;
-            int seen_other = keep[y][x] && (keep[y][x] & 0x7F) - 1 != want;
-            if ((h >> 4) % (k ? 3u : 1u) || world_biome[y][x] != want || seen_other || world_road[y][x] || !FarFromSites(x, y, 3)) continue;
-            if (player_home[0] == 2 && player_home[6] == x && player_home[7] == y) continue; // the hero's homestead stands here
-            if (!k && (MountainIsPeak(y * WG + x) || MountainHasCave(y * WG + x))) continue;
-            pick[y][x] = (unsigned char)(k ? SITE_ELF : SITE_DWARF_TOWN);
-        }
-        for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) if (pick[y][x]) world_site[y][x] = pick[y][x];
+    memset(pick, 0, sizeof(pick));
+    for (int k = 0; k < 2; k++) for (int by = 0; by < WG / 4; by++) for (int bx = 0; bx < WG / 4; bx++) {
+        unsigned h = ((unsigned)(by * 16 + bx) * 2654435761u) ^ seed ^ (k ? 0xE1F5u : 0u); h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
+        int x = bx * 4 + 1 + (int)(h & 1), y = by * 4 + 1 + (int)((h >> 1) & 1), want = k ? BIOME_FOREST : BIOME_MOUNTAIN;
+        int seen_other = keep[y][x] && (keep[y][x] & 0x7F) - 1 != want;
+        if ((h >> 4) % (k ? 3u : 1u) || world_biome[y][x] != want || seen_other || world_road[y][x] || !FarFromSites(x, y, 3)) continue;
+        if (player_home[0] == 2 && player_home[6] == x && player_home[7] == y) continue; // the hero's homestead stands here
+        if (!k && (MountainIsPeak(y * WG + x) || MountainHasCave(y * WG + x))) continue;
+        pick[y][x] = (unsigned char)(k ? SITE_ELF : SITE_DWARF_TOWN);
     }
+    for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) if (pick[y][x] == SITE_ELF) {
+        int found = (map_poi[y][x] & POI_VILLAGE) != 0;
+        for (int yy = y - 3; yy <= y + 3 && pick[y][x]; yy++) for (int xx = x - 3; xx <= x + 3; xx++)
+            if (In(xx, yy) && pick[yy][xx] == SITE_DWARF_TOWN) { if (found) pick[yy][xx] = 0; else { pick[y][x] = 0; break; } }
+    }
+    for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) if (pick[y][x]) world_site[y][x] = pick[y][x];
     // Smooth last, around sites and seen screens, so a seed's towns and roads
     // stay where older saves put them.
     static uint8_t sm[WG][WG], lock[WG][WG];
