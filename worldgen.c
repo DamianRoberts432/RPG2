@@ -201,6 +201,7 @@ void GenerateWholeWorld(uint32_t seed) {
         int x = bx * 8 + 2 + (int)(h & 3), y = by * 8 + 2 + (int)((h >> 2) & 3), want = k ? BIOME_FOREST : BIOME_MOUNTAIN;
         int seen_other = keep[y][x] && (keep[y][x] & 0x7F) - 1 != want;
         if ((h >> 4) % (k ? 3u : 2u) || world_biome[y][x] != want || seen_other || world_road[y][x] || !FarFromSites(x, y, 4)) continue;
+        if (player_home[0] == 2 && player_home[6] == x && player_home[7] == y) continue; // the hero's homestead stands here
         if (!k && (MountainIsPeak(y * WG + x) || MountainHasCave(y * WG + x))) continue;
         world_site[y][x] = k ? SITE_ELF : SITE_DWARF_TOWN;
     }
