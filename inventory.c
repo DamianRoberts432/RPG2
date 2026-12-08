@@ -95,7 +95,7 @@ void HandleInventoryPrimaryAction(void) {
     } else if (strcmp(item->name, "Peyote") == 0) {
         EatPeyote();
     } else if (strcmp(item->name, "Fish") == 0 || strcmp(item->name, "Apple") == 0 || strcmp(item->name, "Turnip") == 0 ||
-               UpdatedFoodHeal(item->name) > 0) {
+               strcmp(item->name, "Carrot") == 0 || UpdatedFoodHeal(item->name) > 0) {
         ConsumeSelectedFood();
     } else if (strcmp(item->slot, "Weapon") == 0 || strcmp(item->slot, "Armor") == 0 || strcmp(item->slot, "Shield") == 0 ||
                strcmp(item->slot, "Ring") == 0 || IsClothingSlot(item->slot)) {
@@ -160,7 +160,8 @@ fx GetNamedItemWeight(const char *name) {
     if (strcmp(name, "Wood Cart") == 0) return FxI(6);
     if (strcmp(name, "Hoe") == 0) return FxI(2);
     if (strcmp(name, "Seeds") == 0) return FX(0.1);
-    if (strcmp(name, "Turnip") == 0) return FX(0.5);
+    if (strcmp(name, "Turnip") == 0 || strcmp(name, "Carrot") == 0) return FX(0.5);
+    if (strcmp(name, "Iron Ore") == 0) return HasInventoryItem("Wood Cart") ? FX(0.2) : FX(0.8);
     if (strcmp(name, "Peyote") == 0) return FX(0.2);
     if (strcmp(name, "Long Sword") == 0) return FxI(5);
     if (strcmp(name, "Axe") == 0) return FxI(4);
@@ -529,7 +530,7 @@ int HasInventoryItem(const char *name) {
 void ConsumeSelectedFood(void) {
     if (player_item_count <= 0) return;
     InventoryItem *item = &player_inventory[selected_inv_index];
-    int heal = strcmp(item->name, "Fish") == 0 ? 10 : strcmp(item->name, "Apple") == 0 ? 15 : strcmp(item->name, "Turnip") == 0 ? 12 : 0;
+    int heal = strcmp(item->name, "Fish") == 0 ? 10 : strcmp(item->name, "Apple") == 0 ? 15 : strcmp(item->name, "Turnip") == 0 || strcmp(item->name, "Carrot") == 0 ? 12 : 0;
     if (heal == 0) heal = UpdatedFoodHeal(item->name);
     if (heal == 0) { strcpy(arpg_action_log, "Use a fish or apple to restore health."); return; }
     player_hp += FxI(heal);

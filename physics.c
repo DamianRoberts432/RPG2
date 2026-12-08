@@ -100,6 +100,7 @@ void UpdateGamePhysics(void) {
     UpdateCritters();
     UpdateFootpaths();
     UpdateTownGrowth();
+    StoryUpdate();
     UpdateCacheDiggers();
     ExpireDroppedItems();
     UpdateIceSlide();

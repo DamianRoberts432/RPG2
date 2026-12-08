@@ -214,7 +214,7 @@ One real second is one game minute, so a day lasts 24 real minutes and each 30-d
 - **Clothes and trim:** on the start screen pick a clothes colour ([8]) and a trim colour ([9]) for the hem, belt, collar and hood edge. Under a hood your chin shows and your eyes are two glowing points.
 - **AFK world:** Yeti, Bigfoot, Sphinx and Bunyip appear at their real size and shape, the Vampire wears his cape, and towns show their barrels, torches, fire pits, altar, castle stall and merchant tent.
 - **Vampires** (formerly Dracula): carry **Garlic** (merchant) and they won't come for you; a **Silver Dagger** (merchant) does double damage to them.
-- **Farming:** buy a **Hoe** and **Seeds** from the merchant. X with the Hoe on bare grass tills a plot (up to 48); X with Seeds plants turnips, which grow one stage a day and are ripe on day 3; X on a ripe plot harvests 2-3 **Turnips** (eat to heal) plus 3-4 Seeds per turnip, so you only buy Seeds once. Plots are saved.
+- **Farming:** buy a **Hoe** and **Seeds** from the merchant. X with the Hoe on bare grass tills a plot (up to 48); X with Seeds plants turnips or carrots (every other plot grows carrots), which grow one stage a day and are ripe on day 3; X on a ripe plot harvests 2-3 **Turnips** or **Carrots** (eat to heal) plus 3-4 Seeds each, so you only buy Seeds once. Plots are saved.
 - **Footpaths:** grass you walk over often turns to a dirt path, and grows back a little each day you leave it alone. Paths are saved.
 - **Villager quests:** villagers sometimes ask you to slay a few monsters or bring them Wood, Stone, Fish or Apples, scaled to your level. One job at a time; any villager pays you when it's done. Talk to a villager to see your progress.
 - **Hit splashes:** class abilities splash their own colour - green for Rogue venom (hits while sneaking) and zombie bites, blue for the Wizard's bolt, gold for the Knight/Warrior counter, bone-white for skeletons and pale blue for ghosts.
@@ -256,6 +256,7 @@ can record your own and drop them in with the same names. They must be 8-bit mon
 | worldmap.c | Explored-world map (biomes, villages, castles, water, treasure) and the save file |
 | weather.c | Seasons, world-wide weather, wind gusts, snow, fall leaves, optional real-world weather |
 | farming.c | Tilled plots, planting, crop growth and harvest |
+| story.c | Elysium story chain, sister town stores, settlement panel, iron veins |
 | paths.c | Worn footpaths that grow back |
 | quests.c | Everyday villager kill/fetch quests |
 | update.c | Reads the Update folder's text files at launch |
@@ -285,6 +286,13 @@ Each module has a matching .h with its function prototypes.
 - **Islands and land bridges:** each sea has 2-3 islands of sand and palms. Islands send a sand spit toward any land or island beside them, and one island per sea is joined to the shore by a chain of islands you can walk across.
 - **Treasure isles:** lone islands (water on all 4 sides, up to 8 per world) each hold one chest at their centre: press X for 500-800 gold and a Legends entry. Claimed chests are saved (one bit each).
 - **Supply and demand:** what grows around a town is cheaper there (wood near forests, stone near mountains, fish near water, food near farmland), and deserts make food and fish dearer. Selling a lot of one thing in a town lowers what it pays, and that recovers by about 40% each day.
+
+### The Elysium story and the sister town
+- **Opening:** a moment after you arrive in Elysium, little Pip runs up: the hunters found you frozen by the road and the town nursed you back. Story talks open a dialogue box where you can agree, or ask who, where and how for hints.
+- **Helping Elysium:** Carpenter Bram wants 100 Wood, the Blacksmith 100 Stone and 100 Iron Ore, Fishwife Oona 50 Fish and 50 Apples, Farmer Tobin 50 Turnips and 50 Carrots. Hand over what you carry, a bit at a time. Then the King sends you to Elysium's sister town.
+- **Sister town:** always 3-6 screens from Elysium, with its own road home. Its reeve needs food, wood, stone, a well and a relic for the altar; its food and wood run down a little each day until every store is full.
+- **Iron Ore:** about one big rock in five in the mountains and in caves is a rust-specked iron vein; the Pickaxe gets Iron Ore from it.
+- **Map screen:** the World Map tab lists both towns' stores and stability %, and the current story goal. The goal also shows on the HUD when no quest is tracked.
 
 ### Hero facing and sprites
 

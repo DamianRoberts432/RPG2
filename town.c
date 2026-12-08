@@ -13,7 +13,7 @@ static char town_note[160] = "";
 
 typedef struct { char text[96]; int action, arg; } TownRow;
 enum { A_LEAVE, A_REPAIR, A_FORGE, A_RECYCLE, A_SMITH_BUY, A_CARD, A_PACK, A_KID, A_PET, A_KING,
-       A_CARAVAN, A_DEPOSIT, A_WITHDRAW, A_ALMS_GOLD, A_ALMS_FOOD, A_REFUSE, A_PRAY, A_OFFER, A_TAKE, A_STORE, A_PRACTICE, A_GUIDE, A_PET_SIZE, A_PET_COLOR, A_SLEEP, A_FURNISH, A_BINDER, A_BINDER_CARD, A_BINDER_PAGE, A_TALK_CHAT, A_ASK_WORK, A_CRAFT, A_BURY };
+       A_CARAVAN, A_DEPOSIT, A_WITHDRAW, A_ALMS_GOLD, A_ALMS_FOOD, A_REFUSE, A_PRAY, A_OFFER, A_TAKE, A_STORE, A_PRACTICE, A_GUIDE, A_PET_SIZE, A_PET_COLOR, A_SLEEP, A_FURNISH, A_BINDER, A_BINDER_CARD, A_BINDER_PAGE, A_TALK_CHAT, A_ASK_WORK, A_CRAFT, A_BURY, A_STORY };
 #define TOWN_ROWS 64
 static TownRow rows[TOWN_ROWS];
 static int row_count = 0;
@@ -499,6 +499,9 @@ static void BuildRows(void) {
                 AddRow(A_CARAVAN, pick[k], label);
             }
         }
+    } else if (town_menu == TM_STORY) {
+        int n = StoryRowCount();
+        for (int k = 0; k < n; k++) AddRow(A_STORY, k, StoryRowText(k));
     } else if (town_menu == TM_BEGGAR) {
         AddRow(A_ASK_WORK, 0, "Ask for work");
         AddRow(A_ALMS_GOLD, 10, "Give 10 gold");
@@ -538,6 +541,7 @@ static void RowInfo(const TownRow *r, char *out, size_t n) {
         snprintf(out, n, "Breaks the %s down into %s.", nm, strstr(nm, "Bow") ? "2 Wood and 1 String" :
                  strcmp(slot, "Armor") == 0 ? "2 Leather and 1 Iron" : strcmp(slot, "Shield") == 0 ? "2 Wood and 1 Rope" : "2 Iron and 1 Wood"); break; }
     case A_CARD: CardDetails(card_offers[r->arg], out, n); break;
+    case A_STORY: snprintf(out, n, "%s", StoryRowInfo(r->arg)); break;
     case A_PACK:
         if (r->arg % 1000 == 0) snprintf(out, n, "One of every %s card. Collection: %d / %d.", CardSetName(r->arg / 1000), CardCount(), CARD_POOL);
         else snprintf(out, n, "%d random cards, all from the %s. Sets never mix. Collection: %d / %d.", r->arg % 1000, CardSetName(r->arg / 1000), CardCount(), CARD_POOL);
@@ -570,6 +574,7 @@ static void Say(const char *fmt, ...) {
     va_start(ap, fmt); vsnprintf(town_note, sizeof(town_note), fmt, ap); va_end(ap);
     snprintf(arpg_action_log, sizeof(arpg_action_log), "%s", town_note);
 }
+void TownSay(const char *s) { Say("%s", s); }
 
 static const char *greetings[10] = { "",
     "BLACKSMITH: Steel needs mending, or something finer? Pick a job.",
@@ -749,6 +754,7 @@ void TownMenuConfirm(void) {
     case A_LEAVE: binder_open = 0; TownMenuBack(); return;
     case A_TALK_CHAT: if (talk_npc >= 0 && talk_npc < village_npc_count) Say("%s", village_npcs[talk_npc].dialogue); return;
     case A_ASK_WORK: AskForWork(TownMenuNpcType()); return;
+    case A_STORY: StoryRowPick(r.arg); return;
     case A_CARAVAN:
         if (gold_count < 200) { Say("CARAVAN: The ride costs 200 gold."); return; }
         gold_count -= 200; town_menu = TM_NONE;
@@ -1075,7 +1081,7 @@ static void DrawPetFigure(HDC hdc, int cx, int cy, fx s, int kind, COLORREF c) {
 }
 
 void DrawInteriorBackdrop(HDC hdc, int menu) {
-    if (menu == TM_BEGGAR || menu == TM_CHEST || menu == TM_HOME || menu == TM_TALK) return;
+    if (menu == TM_BEGGAR || menu == TM_CHEST || menu == TM_HOME || menu == TM_TALK || menu == TM_STORY) return;
     const int W = WINDOW_WIDTH, H = WINDOW_HEIGHT, F = INT_FLOOR_Y;
     int stone = menu == TM_KING || menu == TM_BANK, shrine = menu == TM_ALTAR;
     COLORREF wall = shrine ? RGB(40, 30, 52) : stone ? RGB(96, 96, 104) : RGB(116, 78, 46);
@@ -1230,7 +1236,7 @@ void DrawTownMenu(HDC hdc) {
     BuildRows();
     DrawInteriorBackdrop(hdc, town_menu);
     static const char *titles[11] = { "", "BLACKSMITH", "CARD SHOP", "PET SHOP", "THRONE ROOM", "TOWN BANK", "BEGGAR", "ALTAR", "CHEST", "HOME", "" };
-    const char *title = town_menu == TM_TALK ? (talk_npc_type == 2 ? "GUARD" : "VILLAGER") : town_menu > 0 && town_menu < 11 ? titles[town_menu] : "";
+    const char *title = town_menu == TM_STORY ? StoryTitle() : town_menu == TM_TALK ? (talk_npc_type == 2 ? "GUARD" : "VILLAGER") : town_menu > 0 && town_menu < 11 ? titles[town_menu] : "";
     RECT box = { 1100, 70, 1790, 910 };
     if (town_menu == TM_BEGGAR || town_menu == TM_CHEST) { box.left = 560; box.right = 1260; box.top = 200; box.bottom = 700; }
     if (town_menu == TM_HOME) { box.left = 1240; box.right = 1840; box.top = binder_open ? 120 : 470; box.bottom = 860; }

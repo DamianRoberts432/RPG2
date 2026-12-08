@@ -105,7 +105,8 @@ void DrawPlayerStatusHUD(HDC hdc) {
     TextOut(hdc, 20, HUD_DATE_Y + 20, line, (int)strlen(line));
     sprintf(line, "Region: %s%s%s", biome_names[current_biome], stat_points > 0 ? "  |  Attribute points to spend!" : "", IsOutlaw() ? "  |  WANTED" : "");
     TextOut(hdc, 20, HUD_DATE_Y + 40, line, (int)strlen(line));
-    DrawTrackedQuest(hdc, 20, HUD_DATE_Y + 60);
+    if (AdvTrackedActive()) DrawTrackedQuest(hdc, 20, HUD_DATE_Y + 60);
+    else { char goal[220]; if (StoryGoalText(goal, sizeof(goal))) { SetBkMode(hdc, TRANSPARENT); SetTextColor(hdc, RGB(255, 215, 120)); TextOut(hdc, 20, HUD_DATE_Y + 60, goal, (int)strlen(goal)); } }
 }
 
 // Clear Buy/Sell shop UI: a boxed panel with an underlined tab header (shown
@@ -123,7 +124,8 @@ static WeaponStats *FindWeaponStats(const char *name) {
 static const char *ItemBlurb(const char *name) {
     if (strcmp(name, "Strategy Guide") == 0) return "Secret card combos. Owning it opens the CARDS tab in your menu for good.";
     if (strcmp(name, "Matches") == 0) return "Light a campfire from the inventory (needs 2 Wood).";
-    if (strcmp(name, "Fish") == 0 || strcmp(name, "Apple") == 0 || strcmp(name, "Turnip") == 0) return "Eat to restore health.";
+    if (strcmp(name, "Fish") == 0 || strcmp(name, "Apple") == 0 || strcmp(name, "Turnip") == 0 || strcmp(name, "Carrot") == 0) return "Eat to restore health.";
+    if (strcmp(name, "Iron Ore") == 0) return "Rust-specked ore from an iron vein. Elysium's blacksmith needs it.";
     if (strcmp(name, "Hoe") == 0) return "X on bare grass tills a farm plot.";
     if (strcmp(name, "Wood Cart") == 0) return "Wood and stone weigh a quarter as much; villagers ask for bigger hauls.";
     if (strcmp(name, "House Supplies") == 0) return "X on open ground plans your house, X again changes the front.";
@@ -496,7 +498,8 @@ void DrawTabbedMenuOverlay(HDC hdc) {
                 (FxAbs(wind_gust) > FX(0.3) || abs(wind_dir) > 4) ? ", windy" : "", weather_source_label);
         { int map_side = WINDOW_HEIGHT - 280 < 1200 ? WINDOW_HEIGHT - 280 : 1200; // beside the map, under its side column
           RECT r = { 100 + map_side + 30, 160 + 456, WINDOW_WIDTH - 60, 160 + 516 };
-          DrawText(hdc, buf, -1, &r, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX); }
+          DrawText(hdc, buf, -1, &r, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
+          DrawSettlementPanel(hdc, r.left, 160 + 530, r.right, WINDOW_HEIGHT - 100); }
     } else if (current_menu_tab == MENU_TAB_QUESTS) {
         int mid = 90 + (WINDOW_WIDTH - 240) / 2;
         DrawPanel(hdc, 80, 150, mid - 14, WINDOW_HEIGHT - 112);

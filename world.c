@@ -68,6 +68,7 @@ void GenerateVillageNPCs(void) {
         village_npcs[village_npc_count++] = (NPCEntity){ shrine_x, FxI(11 + MAP_MID), shrine_x, FxI(11 + MAP_MID), 8, 0, FACE_DOWN, "An old altar hums with power. X to kneel.", 999 };
         for (int oy = -1; oy <= 1; oy++) for (int ox = -1; ox <= 1; ox++) VISUAL_MAP[19 + MAP_MID + oy][12 + MAP_MID + ox] = 0;
         village_npcs[village_npc_count++] = (NPCEntity){ FxI(12 + MAP_MID), FxI(19 + MAP_MID), FxI(12 + MAP_MID), FxI(19 + MAP_MID), 7, 0, FACE_DOWN, "Beggar: Spare a coin or a crust, kind traveler?", 140 };
+        StoryAddNPCs();
     } else {
         for (int i = 0; i < 4; i++) {
             fx nx = village_x[i] + FxI(shift) + ((i & 1) ? FxI(1) : -FxI(1)), ny = village_y[i] + FxI(2);

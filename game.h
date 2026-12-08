@@ -37,7 +37,7 @@ extern int merch_item_count;
 #define MAX_INVENTORY_ITEMS 100
 #define MAX_GROUND_LOOT 32
 #define MAX_DROPPED_ITEMS 32
-#define MAX_NPCS 8
+#define MAX_NPCS 10
 #define MAX_APPLE_TREES 8
 
 // Class-special "Y" ability tuning (cooldowns, pursuit-suppression windows,
@@ -192,6 +192,7 @@ int AdvSave(FILE *f);
 int AdvLoad(FILE *f);
 void DrawQuestJournal(HDC hdc, int x, int y, int w, int h);
 void DrawTrackedQuest(HDC hdc, int x, int y);
+int AdvTrackedActive(void);
 void AdvJournalInput(int up, int down, int left, int right, int track, int abandon);
 // Clothes: "Head", "Cloak" and "Clothes" slots, wearable by every class.
 const char *WornItem(const char *slot);
@@ -489,6 +490,7 @@ extern int cam_y;
 #include "sound.h"
 #include "palette.h"
 #include "worldgen.h"
+#include "story.h"
 
 extern char town_banner[48];
 extern DWORD town_banner_until;

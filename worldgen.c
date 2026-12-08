@@ -4,11 +4,13 @@
 #include <string.h>
 
 #define WG META_GRID_SIZE
-#define MAX_TOWNS 12
+#define MAX_TOWNS 13
 uint32_t world_seed = 0;
 int elysium_gx = WG / 2, elysium_gy = WG / 2, elysium_theme = 0, village_dwarves = 0, village_elves = 0;
 static uint8_t world_raw[WG][WG], world_pre[WG][WG], world_biome[WG][WG], world_site[WG][WG], world_road[WG][WG];
 static int world_ready = 0, town_x[MAX_TOWNS], town_y[MAX_TOWNS], town_n = 0;
+static int sister_x = -1, sister_y = -1;
+int sister_pin_x = -1, sister_pin_y = -1; // kept in the save once picked, so the sister town never moves
 
 static int In(int x, int y) { return x >= 0 && y >= 0 && x < WG && y < WG; }
 static int B(int x, int y) { return In(x, y) ? world_biome[y][x] : -1; }
@@ -163,7 +165,7 @@ void GenerateWholeWorld(uint32_t seed) {
     town_n = 0;
     town_x[town_n] = elysium_gx; town_y[town_n++] = elysium_gy;
     world_site[elysium_gy][elysium_gx] = SITE_ELYSIUM;
-    for (int a = 0; a < 6000 && town_n < MAX_TOWNS; a++) {
+    for (int a = 0; a < 6000 && town_n < MAX_TOWNS - 1; a++) { // the last slot is Elysium's sister town
         int x = 1 + rand() % (WG - 2), y = 1 + rand() % (WG - 2);
         if (!Land(x, y) || B(x, y) == BIOME_MOUNTAIN || !FarFromSites(x, y, 8)) continue;
         town_x[town_n] = x; town_y[town_n++] = y; world_site[y][x] = SITE_TOWN;
@@ -180,17 +182,39 @@ void GenerateWholeWorld(uint32_t seed) {
         world_site[y][x] = SITE_DWARF; n++;
     }
     CarveSeas(keep);
-    // Highways: the shortest network joining every town (Prim's tree).
-    int linked[MAX_TOWNS] = { 1 };
-    for (int k = 1; k < town_n; k++) {
+    // Elysium's sister town: free land 3-6 screens away, picked by hash so no rand()
+    // pick above changes. Unseen screens first, never beside a village you found;
+    // once saved, the story keeps it pinned to the same screen.
+    sister_x = sister_y = -1;
+    if (In(sister_pin_x, sister_pin_y) && Land(sister_pin_x, sister_pin_y) && world_site[sister_pin_y][sister_pin_x] == SITE_NONE) { sister_x = sister_pin_x; sister_y = sister_pin_y; }
+    else {
+        unsigned best = 0xFFFFFFFFu;
+        for (int y = elysium_gy - 6; y <= elysium_gy + 6; y++) for (int x = elysium_gx - 6; x <= elysium_gx + 6; x++) {
+            int d = abs(x - elysium_gx) + abs(y - elysium_gy), near_found = 0;
+            if (d < 3 || d > 6 || !Land(x, y) || B(x, y) == BIOME_MOUNTAIN || !FarFromSites(x, y, 2)) continue;
+            for (int yy = y - 3; yy <= y + 3; yy++) for (int xx = x - 3; xx <= x + 3; xx++) if (In(xx, yy) && (map_poi[yy][xx] & POI_VILLAGE)) near_found = 1;
+            for (int xx = elysium_gx; xx != x; xx += x > xx ? 1 : -1) if (map_poi[elysium_gy][xx] & POI_VILLAGE) near_found = 1; // its road (Highway's path)
+            for (int yy = elysium_gy; yy != y; yy += y > yy ? 1 : -1) if (map_poi[yy][x] & POI_VILLAGE) near_found = 1;
+            if (near_found) continue;
+            unsigned h = ((unsigned)(y * WG + x) * 2654435761u) ^ seed; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
+            unsigned score = (keep[y][x] ? 1u << 31 : 0u) | ((unsigned)d << 24) | (h & 0xFFFFFFu);
+            if (score < best) { best = score; sister_x = x; sister_y = y; }
+        }
+    }
+    if (sister_x >= 0) { town_x[town_n] = sister_x; town_y[town_n++] = sister_y; world_site[sister_y][sister_x] = SITE_TOWN; }
+    // Highways: the shortest network joining every town (Prim's tree). The sister
+    // town stays out of it, so older roads don't move, and gets its own road home.
+    int linked[MAX_TOWNS] = { 1 }, road_n = town_n - (sister_x >= 0);
+    for (int k = 1; k < road_n; k++) {
         int bi = 0, bj = -1, bd = 1 << 30;
-        for (int i = 0; i < town_n; i++) if (linked[i]) for (int j = 0; j < town_n; j++) if (!linked[j]) {
+        for (int i = 0; i < road_n; i++) if (linked[i]) for (int j = 0; j < road_n; j++) if (!linked[j]) {
             int d = abs(town_x[i] - town_x[j]) + abs(town_y[i] - town_y[j]);
             if (d < bd) { bd = d; bi = i; bj = j; }
         }
         if (bj < 0) break;
         Highway(bi, bj); linked[bj] = 1;
     }
+    if (sister_x >= 0) Highway(0, town_n - 1);
     // Dwarf villages on quiet mountain slopes and elven villages deep in the forests,
     // picked by hash rather than rand() so every older site and road stays where it
     // was, and never on a highway. Picked before smoothing, which a save's seen
@@ -245,6 +269,7 @@ int WorldBiomeAt(int gx, int gy) { return world_ready && In(gx, gy) ? world_biom
 int WorldSiteAt(int gx, int gy) { return world_ready && In(gx, gy) ? world_site[gy][gx] : SITE_NONE; }
 int WorldIsTown(int gx, int gy) { int s = WorldSiteAt(gx, gy); return s == SITE_TOWN || s == SITE_ELYSIUM; }
 int WorldRoadBits(int gx, int gy) { return world_ready && In(gx, gy) ? world_road[gy][gx] : 0; }
+int WorldSisterTown(int *gx, int *gy) { if (!world_ready || sister_x < 0) return 0; *gx = sister_x; *gy = sister_y; return 1; }
 int WorldTownCell(int i, int *gx, int *gy) { if (i < 0 || i >= town_n) return 0; *gx = town_x[i]; *gy = town_y[i]; return 1; }
 
 // A highway is a 2-tile band from the screen's centre to each edge it leaves by.
