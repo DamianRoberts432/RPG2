@@ -83,6 +83,7 @@ void HandleContextInteract(void) {
             return;
         }
     }
+    if (TryClimbCliff()) return;
     // The bedroll sits one tile from its campfire, so X goes to whichever of
     // the two the hero is standing closer to.
     int fire = FindNearbyCampfire(FX(1.6));
@@ -114,7 +115,7 @@ void HandleContextInteract(void) {
         else strcpy(arpg_action_log, village_npcs[i].dialogue);
         return;
     }
-    if (HasInventoryItem("Fishing Pole") && IsFacingWater()) { CastFishingLine(); return; }
+    if (HasInventoryItem("Fishing Pole") && IsFacingWater()) { if (ToolTire(TOOL_CAST_STAMINA)) CastFishingLine(); return; }
 
     int px = FxTrunc(player_x);
     int py = FxTrunc(player_y);
@@ -177,6 +178,7 @@ void HandleContextInteract(void) {
     if (target_tile == 11) {
         if (chop_frame > 0) return; // already swinging
         if (has_axe) {
+            if (!ToolTire(TOOL_CHOP_STAMINA)) return;
             chop_frame = CHOP_SWING * 3; chop_tx = target_x; chop_ty = target_y; chop_px = player_x; chop_py = player_y;
             SetHeroFacing8(FxI(target_x) + FX(0.5) - player_x, FxI(target_y) + FX(0.5) - player_y);
             strcpy(arpg_action_log, "CHOP: Swinging the axe... stand still.");
@@ -186,8 +188,10 @@ void HandleContextInteract(void) {
         return;
     }
 
+    if (target_tile == 1 && IsCliffTile(target_x, target_y)) { strcpy(arpg_action_log, "CLIFF: This rock face is far too solid to mine."); return; }
     if (target_tile == 1 || target_tile == 3) {
         if (has_pickaxe) {
+            if (!ToolTire(TOOL_MINE_STAMINA)) return;
             SpawnTreeDebris(FxI(target_x), FxI(target_y));
             int iron = IronVeinAt(target_x, target_y) ? 1 + rand() % 2 : 0;
             int gained_stone = iron ? 1 : 2 + (rand() % 3);
@@ -208,6 +212,13 @@ void HandleContextInteract(void) {
     // X/C never lights a new campfire (that is done from the inventory menu via
     // HandleMenuLightFire() to avoid accidental wood loss); it only feeds one.
     strcpy(arpg_action_log, "INTERACT: Nothing to chop or mine here.");
+}
+
+// Tools tire the hero like swings do; too winded and the work has to wait.
+int ToolTire(fx cost) {
+    if (HeroExhausted() || player_stamina < cost) { strcpy(arpg_action_log, "TIRED: Too winded to work. Catch your breath first."); return 0; }
+    player_stamina -= cost; stamina_rest_timer = 0;
+    return 1;
 }
 
 int IsFacingWater(void) {

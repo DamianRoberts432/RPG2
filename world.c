@@ -282,22 +282,22 @@ static BiomeType PickBiomeRaw(int gx, int gy) {
     return BIOME_PRAIRIE;
 }
 
-// Mountains: cliff walls along the screen edges that you have to walk around,
-// open only where a mountain path comes in (two sides per mountain, picked by
-// cell) or where the range carries on into another mountain screen. Screens
-// beside a mountain show its cliff face along the shared edge, with a gap
-// where its path comes down. One mountain in three is a peak: two rings of
-// crags round a snowy summit, reached by a winding path, where Yeti roam.
-static int MountainPathSides(int cell) { // bits: 1 north, 2 east, 4 south, 8 west
-    static const int pairs[6] = { 1 | 4, 2 | 8, 1 | 2, 2 | 4, 4 | 8, 8 | 1 };
-    return pairs[((unsigned int)cell * 2246822519u >> 11) % 6u];
+// Mountains: from the ground a range is a cliff wall you walk around. Screens
+// beside a mountain show its cliff face along the shared edge, with a trail up
+// on about one edge in four; anywhere else a Rope and a Grappling Hook climb it
+// (TryClimbCliff). Up top, every edge that faces lower ground is a slope you can
+// scramble down, so you are never stuck on a mountain hunting for a way off.
+// One mountain in three is a peak: two rings of crags round a snowy summit,
+// reached by a winding path, where Yeti roam.
+static int MountainTrail(int cell, int side) { // side bits: 1 north, 2 east, 4 south, 8 west
+    return ((unsigned int)(cell * 16 + side) * 2246822519u >> 13) % 4u == 0;
 }
 
 int MountainIsPeak(int cell) { return ((unsigned int)cell * 3266489917u >> 15) % 3u == 0 && !MountainHasCave(cell); }
 
 static void CliffEdge(int side, int gap, int depth) {
     for (int k = 0; k < MAP_SIZE; k++) {
-        if (gap && k >= 13 && k <= 18) continue;
+        if (gap && k >= MAP_SIZE / 2 - 3 && k <= MAP_SIZE / 2 + 2) continue;
         for (int d = 0; d < depth; d++) {
             if (d == depth - 1 && RainHash(k * 31 + side) % 3 == 0) continue; // ragged foot of the cliff
             int r = side == 1 ? d : side == 4 ? MAP_SIZE - 1 - d : k, c = side == 8 ? d : side == 2 ? MAP_SIZE - 1 - d : k;
@@ -313,9 +313,8 @@ static void ShapeMountains(int gc, int gr) {
     for (int s = 0; s < 4; s++) {
         int side = 1 << s, nx = gc + dx[s], ny = gr + dy[s];
         if (nx < 0 || ny < 0 || nx >= META_GRID_SIZE || ny >= META_GRID_SIZE) continue;
-        int nb = GetVisitedBiomeAt(nx, ny), facing = 1 << ((s + 2) % 4);
-        if (current_biome == BIOME_MOUNTAIN) { if (nb != BIOME_MOUNTAIN) CliffEdge(side, MountainPathSides(cell) & side, 3); }
-        else if (nb == BIOME_MOUNTAIN) CliffEdge(side, MountainPathSides(ny * META_GRID_SIZE + nx) & facing, 2);
+        int nb = WorldBiomeAt(nx, ny), facing = 1 << ((s + 2) % 4);
+        if (current_biome != BIOME_MOUNTAIN && nb == BIOME_MOUNTAIN) CliffEdge(side, MountainTrail(ny * META_GRID_SIZE + nx, facing), 2);
     }
     if (current_biome != BIOME_MOUNTAIN) return;
     for (int r = 4; r < MAP_SIZE - 4; r++) for (int c = 4; c < MAP_SIZE - 4; c++) // fewer loose boulders: easier to cross
@@ -327,6 +326,43 @@ static void ShapeMountains(int gc, int gr) {
         else if (d >= FxI(6) && d < FX(7.2)) VISUAL_MAP[r][c] = (a > FX(0.25) && a < FX(0.85)) ? 0 : 1; // inner crags, path on round to the south-east
         else if (d < FxI(6)) VISUAL_MAP[r][c] = d > FX(2.5) && RainHash(r * 13 + c) % 9 == 0 ? 1 : 5; // the snowy summit
     }
+}
+
+// The cliff band along a ground screen's edge that faces a mountain.
+static int CliffSide(int c, int r) {
+    if (in_cave || current_biome == BIOME_MOUNTAIN || current_screen_index >= 20000) return 0;
+    int side = r < 3 ? 1 : r > MAP_SIZE - 4 ? 4 : c < 3 ? 8 : c > MAP_SIZE - 4 ? 2 : 0;
+    int dx = side == 2 ? 1 : side == 8 ? -1 : 0, dy = side == 4 ? 1 : side == 1 ? -1 : 0;
+    int nx = screen_grid_x + dx, ny = screen_grid_y + dy;
+    return side && nx >= 0 && ny >= 0 && nx < META_GRID_SIZE && ny < META_GRID_SIZE && WorldBiomeAt(nx, ny) == BIOME_MOUNTAIN ? side : 0;
+}
+int IsCliffTile(int c, int r) { return c >= 0 && r >= 0 && c < MAP_SIZE && r < MAP_SIZE && VISUAL_MAP[r][c] == 1 && CliffSide(c, r); }
+
+// X facing a cliff: with a Rope and a Grappling Hook the hero climbs onto the
+// mountain screen above, for a big bite of stamina.
+int TryClimbCliff(void) {
+    int c = FxTrunc(player_x + facing_x), r = FxTrunc(player_y + facing_y);
+    if (!IsCliffTile(c, r)) return 0;
+    int side = CliffSide(c, r), dx = side == 2 ? 1 : side == 8 ? -1 : 0, dy = side == 4 ? 1 : side == 1 ? -1 : 0;
+    fx cost = FxMul(max_stamina, FX(0.35));
+    if (!HasInventoryItem("Rope") || !HasInventoryItem("Grappling Hook")) {
+        strcpy(arpg_action_log, "CLIFF: Too sheer to climb by hand. A Rope and a Grappling Hook would get you up. The merchant sells both.");
+        return 1;
+    }
+    if (player_stamina < cost) { strcpy(arpg_action_log, "CLIFF: You're too winded to climb. Catch your breath first."); return 1; }
+    player_stamina -= cost;
+    int lx = dx > 0 ? 3 : dx < 0 ? MAP_SIZE - 4 : c, ly = dy > 0 ? 3 : dy < 0 ? MAP_SIZE - 4 : r;
+    screens_until_town = 1; screen_grid_x += dx; screen_grid_y += dy;
+    GenerateProceduralScreen(screen_grid_y * META_GRID_SIZE + screen_grid_x);
+    int best = 1 << 30, bx = lx, by = ly;
+    for (int y = 2; y <= MAP_SIZE - 3; y++) for (int x = 2; x <= MAP_SIZE - 3; x++) {
+        if (VISUAL_MAP[y][x] == 1 || VISUAL_MAP[y][x] == 12 || !PlayerCanStandAt(FxI(x) + FX(0.5), FxI(y) + FX(0.5))) continue;
+        int d = (x - lx) * (x - lx) + (y - ly) * (y - ly);
+        if (d < best) { best = d; bx = x; by = y; }
+    }
+    player_x = FxI(bx) + FX(0.5); player_y = FxI(by) + FX(0.5);
+    strcpy(arpg_action_log, "CLIMB: The hook bites the ledge and you haul yourself up the rope.");
+    return 1;
 }
 
 // Caves: a real cavern system grown by cellular automaton, trimmed to the

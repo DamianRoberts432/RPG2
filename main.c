@@ -128,6 +128,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                         else if (player_y >= (FxI(MAP_SIZE) - FX(1.5))) player_y = FxI(MAP_SIZE - 3);
                     } else {
                         screens_until_town = WorldIsTown(new_gx, new_gy) ? 0 : 1;
+                        int was_mountain = current_biome == BIOME_MOUNTAIN;
                         screen_grid_x = new_gx; screen_grid_y = new_gy;
                         // Castle screens get their own id range (caves use 20000+)
                         // so they never share loot/campfires with an overworld cell.
@@ -147,6 +148,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                             }
                         }
                         player_x = reenter_x; player_y = reenter_y;
+                        if (was_mountain && current_biome != BIOME_MOUNTAIN && !in_cave) strcpy(arpg_action_log, "DESCENT: You scramble down the mountainside.");
                     }
                 }
             }

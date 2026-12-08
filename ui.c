@@ -127,6 +127,7 @@ static const char *ItemBlurb(const char *name) {
     if (strcmp(name, "Fish") == 0 || strcmp(name, "Apple") == 0 || strcmp(name, "Turnip") == 0 || strcmp(name, "Carrot") == 0) return "Eat to restore health.";
     if (strcmp(name, "Iron Ore") == 0) return "Rust-specked ore from an iron vein. Elysium's blacksmith needs it.";
     if (strcmp(name, "Hoe") == 0) return "X on bare grass tills a farm plot.";
+    if (strcmp(name, "Rope") == 0 || strcmp(name, "Grappling Hook") == 0) return "With both a Rope and a Grappling Hook, X facing a mountain cliff climbs it.";
     if (strcmp(name, "Wood Cart") == 0) return "Wood and stone weigh a quarter as much; villagers ask for bigger hauls.";
     if (strcmp(name, "House Supplies") == 0) return "X on open ground plans your house, X again changes the front.";
     for (int k = 0; k < FURNITURE_KINDS; k++) if (strcmp(name, furniture_names[k]) == 0) return "Furniture: goes into your house when you go inside.";
