@@ -33,23 +33,25 @@ static int FarmableBiome(void) {
 int TryFarmPlot(int x, int y) {
     FarmPlot *p = FindPlot(x, y);
     if (!p) return 0;
+    int carrot = (p->x + p->y) & 1; // every other plot grows carrots
+    const char *crop = carrot ? "Carrot" : "Turnip", *crops = carrot ? "carrots" : "turnips";
     int stage = PlotStage(p);
     if (stage == 0) {
         if (!ConsumeMaterialFromInventory("Seeds", 1)) { strcpy(arpg_action_log, "FARM: Tilled soil. Buy Seeds at the merchant to plant here."); return 1; }
         p->planted = 1; p->planted_day = GameDayOfYear();
         NoteQuestPlanted();
-        strcpy(arpg_action_log, "FARM: Planted turnip seeds. They ripen in 3 days.");
+        sprintf(arpg_action_log, "FARM: Planted %s seeds. They ripen in 3 days.", carrot ? "carrot" : "turnip");
         return 1;
     }
-    if (stage < RIPE_STAGE) { sprintf(arpg_action_log, "FARM: The turnips are growing (stage %d of %d).", stage, RIPE_STAGE); return 1; }
+    if (stage < RIPE_STAGE) { sprintf(arpg_action_log, "FARM: The %s are growing (stage %d of %d).", crops, stage, RIPE_STAGE); return 1; }
     int n = 2 + rand() % 2;
     int seeds = 0;
-    for (int k = 0; k < n; k++) seeds += 3 + rand() % 2; // each turnip gives back 3-4 seeds
-    AddStackableItem("Turnip", "Food", n);
+    for (int k = 0; k < n; k++) seeds += 3 + rand() % 2; // each one gives back 3-4 seeds
+    AddStackableItem(crop, "Food", n);
     AddStackableItem("Seeds", "Material", seeds);
     RecalculateCarriedWeight();
     p->planted = 0;
-    sprintf(arpg_action_log, "FARM: Harvested %d turnips and saved %d seeds!", n, seeds);
+    sprintf(arpg_action_log, "FARM: Harvested %d %s and saved %d seeds!", n, crops, seeds);
     return 1;
 }
 

@@ -12,6 +12,8 @@ int WorldUnsmoothedBiomeAt(int gx, int gy); // biome before SmoothBiomes, after 
 #define VISIT_SMOOTHED 0x80 // visited_biomes flag: smoothing changed this screen from its rolled biome
 int WorldSiteAt(int gx, int gy);
 int WorldIsTown(int gx, int gy);
+int WorldSisterTown(int *gx, int *gy);
+extern int sister_pin_x, sister_pin_y;
 int WorldRoadBits(int gx, int gy); // 1 north, 2 east, 4 south, 8 west
 int WorldTownCell(int i, int *gx, int *gy);
 int TreasureIsleIndex(int gx, int gy);

@@ -272,9 +272,9 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                     for (int c = 0; c < MAP_SIZE; c++) {
                         int sx, sy; GetIsoCoords(FxI(c), FxI(r), &sx, &sy); if (sx < vis_x0 || sx > vis_x1 || sy < vis_y0 || sy > vis_y1) continue;
                         uint8_t t_id = VISUAL_MAP[r][c];
-                        if (t_id == 1 && current_biome != BIOME_CAVE) DrawBoulderTile(memHDC, sx, sy, r * MAP_SIZE + c);
+                        if (t_id == 1 && current_biome != BIOME_CAVE) { DrawBoulderTile(memHDC, sx, sy, r * MAP_SIZE + c); if (IronVeinAt(c, r)) DrawIronVein(memHDC, sx, sy + 2, 8); }
                         else if (t_id == 1 || (t_id == 10 && current_biome == BIOME_CAVE)) {
-                            if (current_biome == BIOME_CAVE) { DrawSubterraneanGeology(memHDC, sx, sy, (r * MAP_SIZE + c)); }
+                            if (current_biome == BIOME_CAVE) { DrawSubterraneanGeology(memHDC, sx, sy, (r * MAP_SIZE + c)); if (t_id == 1 && IronVeinAt(c, r)) DrawIronVein(memHDC, sx, sy - 10, 4); }
                             else {
                                 int thick = (t_id == 1) ? 24 : 0; int drawing_sy = sy - thick;
                                 POINT top[] = {{sx, drawing_sy}, {sx + TILE_WIDTH/2, drawing_sy + TILE_HEIGHT/2}, {sx, drawing_sy + TILE_HEIGHT}, {sx - TILE_WIDTH/2, drawing_sy + TILE_HEIGHT/2}};

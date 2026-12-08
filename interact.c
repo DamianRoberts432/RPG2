@@ -102,7 +102,7 @@ void HandleContextInteract(void) {
     }
     for (int i = 0; i < village_npc_count; i++) {
         if (!IsNearPoint(village_npcs[i].x, village_npcs[i].y, FX(1.5))) continue;
-        if (OutlawGuardTalk(village_npcs[i].type) || QuestDeliverTo(village_npcs[i].type) || AdvTalk(village_npcs[i].type)) return;
+        if (StoryTalk(i) || OutlawGuardTalk(village_npcs[i].type) || QuestDeliverTo(village_npcs[i].type) || AdvTalk(village_npcs[i].type)) return;
         if (village_npcs[i].type == 1) {
             vendor_menu_open = 1;
             vendor_tab = 0;
@@ -189,11 +189,14 @@ void HandleContextInteract(void) {
     if (target_tile == 1 || target_tile == 3) {
         if (has_pickaxe) {
             SpawnTreeDebris(FxI(target_x), FxI(target_y));
-            int gained_stone = 2 + (rand() % 3);
+            int iron = IronVeinAt(target_x, target_y) ? 1 + rand() % 2 : 0;
+            int gained_stone = iron ? 1 : 2 + (rand() % 3);
             AddMaterialToInventory("Stone", gained_stone);
+            if (iron) AddMaterialToInventory("Iron Ore", iron);
             RememberTileCleared(target_x, target_y, target_tile);
             VISUAL_MAP[target_y][target_x] = 0;
-            sprintf(arpg_action_log, "MINE: Quarried stone rock, +%d stone!", gained_stone);
+            if (iron) sprintf(arpg_action_log, "MINE: An iron vein! +%d Iron Ore, +%d stone.", iron, gained_stone);
+            else sprintf(arpg_action_log, "MINE: Quarried stone rock, +%d stone!", gained_stone);
         } else {
             strcpy(arpg_action_log, "MINE: Need a Pickaxe in inventory to mine rocks!");
         }

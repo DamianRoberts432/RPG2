@@ -382,6 +382,8 @@ void DrawTrackedQuest(HDC hdc, int x, int y) {
     TextOut(hdc, x, y, buf, (int)strlen(buf));
 }
 
+int AdvTrackedActive(void) { return adv_tracked >= 0 && adv_tracked < AdvCount() && AdvActive(adv_tracked); }
+
 int AdvSave(FILE *f) {
     int32_t t = adv_tracked;
     return fwrite(adv_state, sizeof(adv_state), 1, f) == 1 && fwrite(adv_prog, sizeof(adv_prog), 1, f) == 1 &&
