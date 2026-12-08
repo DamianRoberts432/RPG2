@@ -179,8 +179,10 @@ static int WalkTo(NPCEntity *n, fx gx, fx gy, fx speed) {
     return 0;
 }
 static int AddNpc(int c, int r, int type, int folk, const char *line) {
-    if (village_npc_count >= MAX_NPCS || !FindOpen(&c, &r)) return -1;
-    int i = village_npc_count++;
+    if (!FindOpen(&c, &r)) return -1;
+    int i = 0;
+    while (i < village_npc_count && !(npc_folk[i] >= 0 && village_npcs[i].type == NPC_GONE)) i++; // reuse the slot of someone who has left
+    if (i == village_npc_count) { if (village_npc_count >= MAX_NPCS) return -1; village_npc_count++; }
     fx x = FxI(c) + FX(0.5), y = FxI(r) + FX(0.5);
     village_npcs[i] = (NPCEntity){ x, y, x, y, type, i * 13, FACE_DOWN, line, 90 };
     npc_folk[i] = (int8_t)folk; npc_out[i] = 0;
