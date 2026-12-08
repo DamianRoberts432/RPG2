@@ -261,6 +261,7 @@ void GenerateWholeWorld(uint32_t seed) {
     SmoothBiomes(sm, lock);
     for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) world_biome[y][x] = (uint8_t)(sm[y][x] - 1);
     world_ready = 1;
+    FolkWorldChanged();
     srand((unsigned)GetTickCount());
 }
 

@@ -130,7 +130,7 @@ void UpdateMouseInput(fx *dx, fx *dy) {
         m_lclick = 0;
         if (town_menu) TownMenuClick(m_x, m_y);
         else if (vendor_menu_open) VendorClick(m_x, m_y);
-        else if (is_menu_open && current_menu_tab == 1) WorldMapClick(m_x, m_y);
+        else if (is_menu_open && current_menu_tab == 1) { if (!FolkMapClick(m_x, m_y)) WorldMapClick(m_x, m_y); }
         int slot = busy ? -1 : BeltSlotAt(m_x, m_y);
         if (slot >= 0) UseBeltSlot(slot);
         else if (!busy) {

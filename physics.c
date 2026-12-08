@@ -246,6 +246,8 @@ void UpdateGamePhysics(void) {
             fx zdx = summoned_zombie.x - enemy_x, zdy = summoned_zombie.y - enemy_y;
             fx zombie_dist = summoned_zombie.active ? FxLen(zdx, zdy) : FxI(1000);
             if (zombie_dist < player_dist) { target_x = summoned_zombie.x; target_y = summoned_zombie.y; }
+            { fx folk_x = 0, folk_y = 0; // or a townsperson, when one is nearer than either
+              if (FolkNearest(enemy_x, enemy_y, &folk_x, &folk_y) < (zombie_dist < player_dist ? zombie_dist : player_dist)) { target_x = folk_x; target_y = folk_y; } }
             fx s_dx = target_x - enemy_x, s_dy = target_y - enemy_y;
             fx dist = FxLen(s_dx, s_dy);
             if (!calm && dist <= FxI(8) && dist > FX(0.2)) {

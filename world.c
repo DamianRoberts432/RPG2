@@ -574,6 +574,7 @@ void GenerateProceduralScreen(int index) {
     }
     ClearHighwayTiles();
     GenerateVillageNPCs();
+    FolkAddNPCs();
     if (current_biome == BIOME_SWAMP) { gator_x = FxI(12 + MAP_MID); gator_y = FxI(12 + MAP_MID); gator_active = 1; } else { gator_active = 0; }
     SpawnScreenEnemies();
     if (in_cave && cave_is_hold) { for (int i = 0; i < MAX_ENEMIES; i++) enemies[i].hearts = FxI(0); enemy_hearts = FxI(0); } // the dwarves keep their hall clear
@@ -637,11 +638,13 @@ void NoteBarrelBroken(fx bx, fx by) {
 }
 
 // Returns 1 while the NPC is walking somewhere (or staring) on purpose.
+void NpcResetRoutine(int i) { if (i >= 0 && i < MAX_NPCS) npc_screen[i] = 0; }
 static int NpcRoutine(int i) {
     NPCEntity *npc = &village_npcs[i];
     if (npc_screen[i] != current_screen_index + 1) {
         npc_screen[i] = current_screen_index + 1; npc_leg[i] = 1; npc_until[i] = FxI(0); npc_busy[i] = 0;
         npc_act[i] = npc->type == 1 ? NPC_INSPECT : npc->type == 3 ? NPC_HAMMER : npc->type == 0 ? NPC_SWEEP + (i + current_screen_index) % 4 : NPC_IDLE;
+        if (FolkActivity(i) >= 0) npc_act[i] = FolkActivity(i);
         if (npc->type == 1) { merchant_strikes = 0; merchant_stare_until = FxI(0); }
     }
     if (npc->type == 1 && FxBefore(world_tick, merchant_stare_until)) {
@@ -657,8 +660,9 @@ static int NpcRoutine(int i) {
         fx hx = npc->home_x, hy = npc->home_y, gx = hx, gy = hy;
         if (act == NPC_SWEEP) gx = hx + (npc_leg[i] ? FX(0.7) : -FX(0.7));
         else if (act == NPC_FARM && OpenTile(FxTrunc(hx + FX(1.3)), FxTrunc(hy + FX(1.3)))) { gx = hx + FX(1.3); gy = hy + (npc_leg[i] ? FX(1.3) : FX(2.2)); }
-        else if (act == NPC_WATER && npc_leg[i] && !SpotBeside(12, hx, hy, FxI(30), &gx, &gy)) npc_act[i] = NPC_NATURE;
+        else if (act == NPC_WATER && (npc_leg[i] || FolkOfNpc(i) >= 0) && !SpotBeside(12, hx, hy, FxI(30), &gx, &gy)) npc_act[i] = NPC_NATURE;
         else if (act == NPC_NATURE && npc_leg[i]) SpotBeside(11, hx, hy, FxI(8), &gx, &gy);
+        else if ((act == NPC_CHOP || act == NPC_MINE) && !SpotBeside(act == NPC_CHOP ? 11 : 1, hx, hy, FxI(30), &gx, &gy)) npc_act[i] = NPC_NATURE;
         else if (act == NPC_INSPECT && npc_leg[i]) {
             fx bx, by; int intact, n = 0, pick = abs(RainHash(i + FxTrunc(world_tick))) % 6;
             for (int k = 0; BarrelInfo(k, &bx, &by, &intact); k++) {
@@ -682,19 +686,31 @@ static int NpcRoutine(int i) {
 }
 
 void UpdateVillageNPCs(void) {
+    FolkUpdate();
     for (int i = 0; i < village_npc_count; i++) {
         NPCEntity *npc = &village_npcs[i];
+        int folk = FolkOfNpc(i);
+        if (npc->type == NPC_GONE) continue;
         npc->idle_timer++;
         if (npc->dialogue_cooldown > 0) npc->dialogue_cooldown--;
         // Townsfolk gang up on a monster that slips past the fires, then head home.
         if ((npc->type == 0 || npc->type == 2) && SelectNearestEnemyTo(npc->x, npc->y) >= 0) {
             fx ex = enemy_x - npc->x, ey = enemy_y - npc->y, ed = FxLen(ex, ey);
-            if (ed < FxI(6)) {
+            if (folk >= 0 && ed < FX(0.8) && (world_frame + i * 7) % 40 == 0) FolkHurt(folk, 4 + rand() % 4);
+            if (FolkWeak(folk) && ed < FxI(5) && ed > FX(0.01)) { // hurt folk run from danger, a touch faster than monsters
+                fx nx = npc->x - FxMul(FxDiv(ex, ed), FX(0.045)), ny = npc->y - FxMul(FxDiv(ey, ed), FX(0.045));
+                if (PlayerCanStandAt(nx, ny)) { npc->x = nx; npc->y = ny; }
+                npc->direction = DirectionOf(-ex, -ey); FolkLive(folk, 1);
+                continue;
+            }
+            if (ed < FxI(6) && !FolkWeak(folk)) {
+                FolkLive(folk, 2);
                 if (ed > FX(0.8)) { npc->x += FxMul(FxDiv(ex, ed), FX(0.04)); npc->y += FxMul(FxDiv(ey, ed), FX(0.04)); npc->direction = DirectionOf(ex, ey); }
                 else if ((world_frame + i * 9) % 45 == 0) { village_kill = 1; HandleEnemyDamage(FX(0.3)); village_kill = 0; strcpy(arpg_action_log, "VILLAGERS: The townsfolk gang up on the intruder!"); }
                 continue;
             }
         }
+        if (FolkMove(i)) continue;
         if (npc->type != 8 && NpcRoutine(i)) continue;
         if (IsNearPoint(npc->x, npc->y, FxI(3))) {
             fx dx = player_x - npc->x, dy = player_y - npc->y;

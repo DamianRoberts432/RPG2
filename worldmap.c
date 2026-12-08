@@ -68,13 +68,13 @@ void RecordCurrentScreenOnMap(void) {
     int gx = screen_grid_x, gy = screen_grid_y;
     if (in_cave || current_biome == BIOME_CAVE || !CellInWorld(gx, gy)) return;
     if (current_biome != BIOME_CASTLE) RecordMapThumb(gx, gy);
-    if (current_biome == BIOME_CASTLE || village_npc_count > 0) {
+    if (current_biome == BIOME_CASTLE || VillageNpcsHere() > 0) {
         if (current_screen_index >= 30000) map_poi[gy][gx] |= POI_TOWN_ALT;
         else map_poi[gy][gx] &= (uint8_t)~POI_TOWN_ALT;
     }
     if (current_biome == BIOME_CASTLE) { map_poi[gy][gx] |= POI_CASTLE; return; }
     map_poi[gy][gx] &= (uint8_t)~POI_CASTLE;
-    if (village_npc_count > 0) map_poi[gy][gx] |= POI_VILLAGE;
+    if (VillageNpcsHere() > 0) map_poi[gy][gx] |= POI_VILLAGE;
     else map_poi[gy][gx] &= (uint8_t)~POI_VILLAGE;
 }
 
@@ -145,6 +145,7 @@ int SaveWorldMapState(void) {
          fwrite(deck_of_cards_bits + CARD_BYTES_V1, CARD_BYTES - CARD_BYTES_V1, 1, f) == 1;
     ok = ok && TownGrowthSave(f);
     ok = ok && StorySave(f);
+    ok = ok && FolkSave(f);
     ok = (fclose(f) == 0) && ok;
     if (!ok) { remove(SAVE_TEMP_NAME); return 0; }
     return MoveFileExA(SAVE_TEMP_NAME, SAVE_FILE_NAME, MOVEFILE_REPLACE_EXISTING) != 0;
@@ -214,7 +215,8 @@ int LoadWorldMapState(void) {
     int32_t extra[8];
     int has_extra = has_outfit && fread(extra, sizeof(extra), 1, f) == 1;
     int has_cards2 = has_extra && AdvLoad(f) && fread(cards2, sizeof(cards2), 1, f) == 1 && fread(deck2, sizeof(deck2), 1, f) == 1;
-    if (has_cards2 && ok && TownGrowthLoad(f)) StoryLoad(f);
+    FolkReset();
+    if (has_cards2 && ok && TownGrowthLoad(f) && StoryLoad(f)) FolkLoad(f);
     fclose(f);
     if (!ok) return 0;
     if (hdr.version == 1u) ConvertVersion1(cal, has_cal, items, has_pack ? pack[1] : 0, saved_chests, has_chests, saved_melt, has_world);
@@ -499,6 +501,15 @@ void DrawWorldMapPanel(HDC hdc, int left, int top, int max_w, int max_h) {
         Rectangle(hdc, cx - 3, cy - 3, cx + cs + 4, cy + cs + 4);
         SelectObject(hdc, old_b); SelectObject(hdc, old_p); DeleteObject(you);
     }
+    { int pgx, pgy; // the townsperson picked in the list
+      if (FolkPointer(&pgx, &pgy) && pgx >= min_x && pgx <= max_x && pgy >= min_y && pgy <= max_y) {
+        int cx = left + (pgx - min_x) * cs + cs / 2, cy = top + (pgy - min_y) * cs, bob = (world_frame / 6) % 4;
+        POINT p[3] = { { cx - 7, cy - 16 - bob }, { cx + 7, cy - 16 - bob }, { cx, cy - 1 - bob } };
+        HBRUSH pb = CreateSolidBrush(RGB(255, 90, 40)); HPEN pp = CreatePen(PS_SOLID, 1, RGB(20, 15, 10));
+        HGDIOBJ ob = SelectObject(hdc, pb), op = SelectObject(hdc, pp);
+        Polygon(hdc, p, 3);
+        SelectObject(hdc, ob); SelectObject(hdc, op); DeleteObject(pb); DeleteObject(pp);
+      } }
 
     wm_left = left; wm_top = top; wm_cs = cs; wm_minx = min_x; wm_miny = min_y; wm_span = span;
     {
