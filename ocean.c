@@ -41,16 +41,62 @@ int SeaSideDistance(int r, int c, int d) {
 }
 
 // A small wooden hull drawn over the hero's legs while on water.
-void DrawHeroBoat(HDC hdc, int sx, int sy) {
-    int big = HasInventoryItem("Boat");
-    HBRUSH hull = CreateSolidBrush(big ? RGB(120, 78, 44) : RGB(150, 112, 70));
-    HPEN rim = CreatePen(PS_SOLID, 2, RGB(200, 160, 105));
-    HGDIOBJ ob = SelectObject(hdc, hull), op = SelectObject(hdc, rim);
-    int w = big ? 18 : 14;
-    POINT p[4] = { { sx - w, sy - 6 }, { sx + w, sy - 6 }, { sx + w - 5, sy + 5 }, { sx - w + 5, sy + 5 } };
-    Polygon(hdc, p, 4);
-    SelectObject(hdc, ob); SelectObject(hdc, op); DeleteObject(hull); DeleteObject(rim);
+// The hero's craft, drawn before the hero so they sit in it. Its long axis follows the way they face
+// (world x runs down-right on screen, world y down-left); a Boat is chosen over a Canoe over a Raft.
+static POINT BoatPt(int sx, int sy, fx ux, fx uy, fx vx, fx vy, int a, int b) {
+    POINT p = { sx + FxTrunc(ux * a + vx * b), sy + FxTrunc(uy * a + vy * b) };
+    return p;
 }
+
+void DrawHeroBoat(HDC hdc, int sx, int sy) {
+    fx ux = facing_x - facing_y, uy = (facing_x + facing_y) / 2, ul = FxLen(ux, uy);
+    if (ul < FX(0.1)) { ux = FxI(1); uy = FxI(0); ul = FxI(1); }
+    ux = FxDiv(ux, ul); uy = FxDiv(uy, ul);
+    fx vx = -uy, vy = ux / 2; // across the hull, flattened like the ground
+    int kind = HasInventoryItem("Boat") ? 2 : HasInventoryItem("Canoe") ? 1 : 0;
+    HPEN wake = CreatePen(PS_SOLID, 1, RGB(200, 225, 240)), edge = CreatePen(PS_SOLID, 1, RGB(50, 32, 18));
+    HGDIOBJ op = SelectObject(hdc, wake), ob = SelectObject(hdc, GetStockObject(NULL_BRUSH));
+    Ellipse(hdc, sx - 26, sy - 8, sx + 26, sy + 8); // ripple ring where the hull meets the water
+    SelectObject(hdc, edge);
+    if (kind == 0) { // raft: four lashed logs and two cross ties
+        HBRUSH log = CreateSolidBrush(RGB(150, 108, 64)); SelectObject(hdc, log);
+        for (int k = -3; k <= 3; k += 2) {
+            POINT p[4] = { BoatPt(sx, sy, ux, uy, vx, vy, -17, k * 3 - 3), BoatPt(sx, sy, ux, uy, vx, vy, 17, k * 3 - 3),
+                           BoatPt(sx, sy, ux, uy, vx, vy, 17, k * 3 + 3), BoatPt(sx, sy, ux, uy, vx, vy, -17, k * 3 + 3) };
+            Polygon(hdc, p, 4);
+        }
+        HPEN tie = CreatePen(PS_SOLID, 2, RGB(90, 62, 34)); SelectObject(hdc, tie);
+        for (int a = -10; a <= 10; a += 20) {
+            POINT p0 = BoatPt(sx, sy, ux, uy, vx, vy, a, -13), p1 = BoatPt(sx, sy, ux, uy, vx, vy, a, 13);
+            MoveToEx(hdc, p0.x, p0.y, NULL); LineTo(hdc, p1.x, p1.y);
+        }
+        SelectObject(hdc, edge); DeleteObject(tie); SelectObject(hdc, GetStockObject(NULL_BRUSH)); DeleteObject(log);
+    } else { // canoe: slim and pointed at both ends; boat: wider, blunt stern, a thwart seat
+        int L = kind == 2 ? 26 : 23, W = kind == 2 ? 11 : 7;
+        HBRUSH hull = CreateSolidBrush(kind == 2 ? RGB(120, 78, 44) : RGB(165, 105, 60)), inside = CreateSolidBrush(RGB(80, 52, 30));
+        SelectObject(hdc, hull);
+        POINT h[6] = { BoatPt(sx, sy, ux, uy, vx, vy, -L + (kind == 2 ? 4 : 0), 0), BoatPt(sx, sy, ux, uy, vx, vy, -L + 7, -W),
+                       BoatPt(sx, sy, ux, uy, vx, vy, L - 8, -W), BoatPt(sx, sy, ux, uy, vx, vy, L, 0),
+                       BoatPt(sx, sy, ux, uy, vx, vy, L - 8, W), BoatPt(sx, sy, ux, uy, vx, vy, -L + 7, W) };
+        if (kind == 2) { h[1] = BoatPt(sx, sy, ux, uy, vx, vy, -L + 2, -W); h[5] = BoatPt(sx, sy, ux, uy, vx, vy, -L + 2, W); }
+        Polygon(hdc, h, 6);
+        SelectObject(hdc, inside);
+        POINT in[6] = { BoatPt(sx, sy, ux, uy, vx, vy, -L + 8, 0), BoatPt(sx, sy, ux, uy, vx, vy, -L + 11, -W + 3),
+                        BoatPt(sx, sy, ux, uy, vx, vy, L - 11, -W + 3), BoatPt(sx, sy, ux, uy, vx, vy, L - 6, 0),
+                        BoatPt(sx, sy, ux, uy, vx, vy, L - 11, W - 3), BoatPt(sx, sy, ux, uy, vx, vy, -L + 11, W - 3) };
+        Polygon(hdc, in, 6);
+        if (kind == 2) {
+            HPEN seat = CreatePen(PS_SOLID, 3, RGB(150, 105, 62)); SelectObject(hdc, seat);
+            POINT p0 = BoatPt(sx, sy, ux, uy, vx, vy, -12, -W + 3), p1 = BoatPt(sx, sy, ux, uy, vx, vy, -12, W - 3);
+            MoveToEx(hdc, p0.x, p0.y, NULL); LineTo(hdc, p1.x, p1.y);
+            SelectObject(hdc, edge); DeleteObject(seat);
+        }
+        SelectObject(hdc, GetStockObject(NULL_BRUSH)); DeleteObject(hull); DeleteObject(inside);
+    }
+    SelectObject(hdc, ob); SelectObject(hdc, op);
+    DeleteObject(wake); DeleteObject(edge);
+}
+
 
 int TreasureIsleHere(void) {
     if (in_cave || current_biome != BIOME_ISLAND) return -1;

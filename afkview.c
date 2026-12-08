@@ -1053,7 +1053,7 @@ static void TreeMesh(const FpThing *t) {
         for (int k = 0; k < 3; k++) {
             fx top = k < 2 ? tb[k + 1] + FX(0.03) : tb[k] + FxDiv(tr[k], FX(0.45)), top_r = k < 2 ? tr[k] - FxMul(FX(0.45), top - tb[k]) : FX(0.0);
             fx z[2] = { FxMul(tb[k], h), FxMul(top, h) }, r[2] = { FxMul(tr[k], W), FxMul(top_r, W) };
-            Lathe(x, y, z, r, 2, seg, rot, 1, 0, k == 2 || !snow ? body : RGB(35, 115, 55));
+            Lathe(x, y, z, r, 2, seg, rot, 1, 0, snow && k < 2 ? Dim(body, FX(0.94) + k * FX(0.03)) : body); // snow lies on every tier, a touch greyer lower down
         }
     }
 }
@@ -1182,10 +1182,33 @@ static void DetailMesh(const FpThing *t) {
         COLORREF hide = kind == BEAST_COW ? RGB(238, 234, 226) : kind == BEAST_HORSE ? horse[i % 3] : RGB(118, 118, 124);
         COLORREF dark = kind == BEAST_COW ? RGB(30, 28, 26) : kind == BEAST_HORSE ? RGB(45, 32, 22) : RGB(60, 60, 66);
         fx swing = FxMul(FX(0.04), FxSin(Tk(now, 120) + FxI(i)));
+        if (kind == BEAST_COW) { // a deep barrel body on hide-coloured legs, patches on both flanks, a lowered head with muzzle and horns
+            fx cb = FX(0.21), ct = leg + FX(0.3), hz = ct - FX(0.02);
+            for (int k = 0; k < 4; k++) {
+                fx lx = (k < 2 ? -bl : bl) * 3 / 4 + (k & 1 ? swing : -swing), ly = k & 1 ? cb * 2 / 3 : -cb * 2 / 3;
+                OBox(x, y, lx, ly, FX(0.07), leg + FX(0.04), FX(0.05), FX(0.05), hide);
+                OBox(x, y, lx, ly, FX(0.0), FX(0.07), FX(0.055), FX(0.055), dark); // hooves
+            }
+            OBox(x, y, FX(0.0), FX(0.0), leg, ct, bl, cb, hide);
+            face_bias = FX(0.01);
+            OBox(x, y, -FX(0.14), cb, leg + FX(0.08), ct - FX(0.04), FX(0.12), FX(0.01), dark);
+            OBox(x, y, FX(0.16), -cb, leg + FX(0.1), ct - FX(0.02), FX(0.1), FX(0.01), dark);
+            OBox(x, y, FX(0.12), cb, ct - FX(0.12), ct - FX(0.02), FX(0.07), FX(0.01), dark);
+            OBox(x, y, -FX(0.1), -cb, leg + FX(0.04), ct - FX(0.14), FX(0.08), FX(0.01), dark);
+            face_bias = FX(0.0);
+            OBox(x, y, -FX(0.08), FX(0.0), leg - FX(0.07), leg, FX(0.07), FX(0.07), RGB(226, 168, 164)); // udder
+            OBox(x, y, bl + FX(0.1), FX(0.0), hz - FX(0.22), hz, FX(0.1), FX(0.12), hide); // head
+            OBox(x, y, bl + FX(0.22), FX(0.0), hz - FX(0.22), hz - FX(0.11), FX(0.03), FX(0.09), RGB(226, 168, 164)); // muzzle
+            OBox(x, y, bl + FX(0.08), FX(0.09), hz, hz + FX(0.07), FX(0.02), FX(0.02), RGB(232, 222, 190)); // horns
+            OBox(x, y, bl + FX(0.08), -FX(0.09), hz, hz + FX(0.07), FX(0.02), FX(0.02), RGB(232, 222, 190));
+            OBox(x, y, -bl - FX(0.02), FX(0.0), leg - FX(0.02), ct - FX(0.04), FX(0.015), FX(0.015), hide); // tail and its tuft
+            OBox(x, y, -bl - FX(0.02), FX(0.0), leg - FX(0.08), leg - FX(0.02), FX(0.03), FX(0.03), dark);
+            hcos = FX(1.0); hsin = FX(0.0);
+            return;
+        }
         for (int k = 0; k < 4; k++)
             OBox(x, y, (k < 2 ? -bl : bl) * 3 / 4 + (k & 1 ? swing : -swing), k & 1 ? bw * 2 / 3 : -bw * 2 / 3, FX(0.0), leg, FX(0.04), FX(0.04), dark);
         OBox(x, y, FX(0.0), FX(0.0), leg, top, bl, bw, hide);
-        if (kind == BEAST_COW) { face_bias = FX(0.01); OBox(x, y, -FX(0.1), bw, leg + FX(0.1), top - FX(0.05), FX(0.12), FX(0.01), dark); face_bias = FX(0.0); }
         if (kind == BEAST_HORSE) {
             OBox(x, y, bl + FX(0.05), FX(0.0), top - FX(0.1), top + FX(0.3), FX(0.08), FX(0.07), hide);
             OBox(x, y, bl + FX(0.18), FX(0.0), top + FX(0.15), top + FX(0.3), FX(0.14), FX(0.06), hide);

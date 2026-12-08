@@ -494,7 +494,9 @@ void DrawTabbedMenuOverlay(HDC hdc) {
         sprintf(buf, "Season: %s (day %d of %d)   Weather: %s%s   Start: %s", season_names[current_season],
                 SeasonDay(), DAYS_PER_SEASON, weather_names[current_weather],
                 (FxAbs(wind_gust) > FX(0.3) || abs(wind_dir) > 4) ? ", windy" : "", weather_source_label);
-        TextOut(hdc, 135, WINDOW_HEIGHT - 95, buf, (int)strlen(buf));
+        { int map_side = WINDOW_HEIGHT - 280 < 1200 ? WINDOW_HEIGHT - 280 : 1200; // beside the map, under its side column
+          RECT r = { 100 + map_side + 30, 160 + 456, WINDOW_WIDTH - 60, 160 + 516 };
+          DrawText(hdc, buf, -1, &r, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX); }
     } else if (current_menu_tab == MENU_TAB_QUESTS) {
         int mid = 90 + (WINDOW_WIDTH - 240) / 2;
         DrawPanel(hdc, 80, 150, mid - 14, WINDOW_HEIGHT - 112);

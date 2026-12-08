@@ -658,7 +658,7 @@ void DrawEnvironmentalCritters(HDC hdc) {
             int t = critters[i].timer, flying = critters[i].state == 2;
             int lift = flying ? 22 : (t <= 8 ? FxTrunc(FxSin(t * FX_PI / 8) * 6) : 0);
             int by = sy - 4 - lift;
-            int dir = flying ? (critters[i].base_x >= critters[i].x ? 1 : -1) : ((i & 1) ? 1 : -1);
+            int dir = flying ? ((critters[i].base_x - critters[i].x) - (critters[i].base_y - critters[i].y) >= FxI(0) ? 1 : -1) : ((i & 1) ? 1 : -1);
             HGDIOBJ old_p = SelectObject(hdc, GetStockObject(NULL_PEN));
             HBRUSH shadow = CreateSolidBrush(RGB(35, 35, 35)), body = CreateSolidBrush(RGB(55, 115, 215));
             HBRUSH belly = CreateSolidBrush(RGB(235, 140, 70)), beak = CreateSolidBrush(RGB(245, 200, 60));

@@ -160,7 +160,19 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
     // At rest the blade points the way the hero faces; straight up/down it tilts off to one side.
     int hand_x = sx + FxTrunc(wvx * 7) + (side ? 0 : back ? -7 : 7), hand_y = sy + 11 + FxTrunc(wvy * 3);
     int tip_x = hand_x + FxTrunc(wvx * 12) + (side ? 0 : back ? -4 : 4), tip_y = hand_y + FxTrunc(wvy * 8);
-    if (shown_weapon == WEAPON_SWORD) {
+    if (chop_frame > 0) { // felling a tree: lift the axe overhead, then bring it down into the trunk
+        int t = CHOP_SWING - 1 - (chop_frame - 1) % CHOP_SWING, ts = wvx < FxI(0) ? -1 : 1, hx, hy;
+        if (t < 7) { hx = ts * (10 - 2 * t); hy = 4 - 3 * t; }
+        else if (t < 9) { hx = ts * (-4 + 10 * (t - 6)); hy = -17 + 12 * (t - 6); }
+        else { hx = ts * 16; hy = 7; }
+        int gx = sx + ts * 4, gy = sy + 10;
+        HPEN p = CreatePen(PS_SOLID, 3, RGB(135, 95, 60)); HGDIOBJ prev_p = SelectObject(hdc, p);
+        MoveToEx(hdc, gx, gy, NULL); LineTo(hdc, sx + hx, sy + hy);
+        HBRUSH head = CreateSolidBrush(RGB(175, 180, 188)); HGDIOBJ prev_b = SelectObject(hdc, head);
+        SelectObject(hdc, GetStockObject(BLACK_PEN));
+        Ellipse(hdc, sx + hx - 4, sy + hy - 4, sx + hx + 4, sy + hy + 4);
+        SelectObject(hdc, prev_b); SelectObject(hdc, prev_p); DeleteObject(head); DeleteObject(p);
+    } else if (shown_weapon == WEAPON_SWORD) {
         HPEN p = CreatePen(PS_SOLID, 2, RGB(200, 210, 220)); HGDIOBJ prev_p = SelectObject(hdc, p);
         if (sword_swipe_frame > 0) {
             DrawSlash(hdc, sx, sy);
@@ -328,7 +340,7 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
 }
 
 // Afloat: on open water outdoors, not walking a bridge deck.
-static int HeroAfloat(void) {
+int HeroAfloat(void) {
     int c = FxTrunc(player_x), r = FxTrunc(player_y);
     return !in_cave && inside_home < 0 && VISUAL_MAP[r][c] == 12 && !BridgeAt(c, r);
 }
@@ -358,15 +370,46 @@ static void DrawHeroHorse(HDC hdc, int sx, int sy) {
     SelectObject(hdc, ob); SelectObject(hdc, op); DeleteObject(b); DeleteObject(p);
 }
 
+// The Wood Cart: a plank bed on two wheels, its shaft reaching the hero's hands, loaded with what it hauls.
+static void DrawHeroCart(HDC hdc, int cx, int cy, int hx, int hy) {
+    HPEN shaft = CreatePen(PS_SOLID, 2, RGB(95, 62, 34)), edge = CreatePen(PS_SOLID, 1, RGB(40, 26, 14));
+    HBRUSH bed = CreateSolidBrush(RGB(140, 96, 55)), wheel = CreateSolidBrush(RGB(70, 48, 28));
+    HGDIOBJ op = SelectObject(hdc, shaft), ob = SelectObject(hdc, bed);
+    int side = hx >= cx ? 1 : -1;
+    MoveToEx(hdc, cx + side * 10, cy - 6, NULL); LineTo(hdc, hx, hy);
+    SelectObject(hdc, edge);
+    POINT box[4] = { { cx - 13, cy - 12 }, { cx + 13, cy - 12 }, { cx + 11, cy - 3 }, { cx - 11, cy - 3 } };
+    Polygon(hdc, box, 4);
+    MoveToEx(hdc, cx - 12, cy - 8, NULL); LineTo(hdc, cx + 12, cy - 8); // plank seam
+    SelectObject(hdc, wheel);
+    Ellipse(hdc, cx - 12, cy - 6, cx - 3, cy + 3); Ellipse(hdc, cx + 3, cy - 6, cx + 12, cy + 3);
+    if (GetMaterialCount("Wood") > 0) {
+        HBRUSH log = CreateSolidBrush(RGB(120, 80, 45)); SelectObject(hdc, log);
+        for (int i = 0; i < 3; i++) Ellipse(hdc, cx - 10 + i * 6, cy - 17 + (i & 1), cx - 2 + i * 6, cy - 11 + (i & 1));
+        SelectObject(hdc, wheel); DeleteObject(log);
+    }
+    if (GetMaterialCount("Stone") > 0) {
+        HBRUSH rock = CreateSolidBrush(RGB(135, 135, 140)); SelectObject(hdc, rock);
+        Ellipse(hdc, cx + 1, cy - 17, cx + 9, cy - 11); Ellipse(hdc, cx + 5, cy - 19, cx + 12, cy - 13);
+        SelectObject(hdc, wheel); DeleteObject(rock);
+    }
+    SelectObject(hdc, op); SelectObject(hdc, ob);
+    DeleteObject(shaft); DeleteObject(edge); DeleteObject(bed); DeleteObject(wheel);
+}
+
 void DrawHeroAsset(HDC hdc) {
     int sx, sy; GetIsoCoords(player_x, player_y, &sx, &sy);
     if (hero_hop_frame > 0) sy -= FxTrunc(HeroHopHeight()); // hop arc (double jump climbs higher)
-    if (HeroMounted()) { DrawHeroHorse(hdc, sx, sy); sy -= 24; } // in the saddle
+    int afloat = HeroAfloat(), mounted = HeroMounted();
+    if (afloat) DrawHeroBoat(hdc, sx, sy + 14); // the hull sits under the hero's feet
+    // A Wood Cart in use (hauling wood or stone) rolls one tile behind the hero.
+    int cart = !afloat && !mounted && !in_cave && inside_home < 0 && HasInventoryItem("Wood Cart") &&
+               (GetMaterialCount("Wood") > 0 || GetMaterialCount("Stone") > 0);
+    int cx = sx - FxTrunc((facing_x - facing_y) * 30), cy = sy + 14 - FxTrunc((facing_x + facing_y) * 15);
+    if (cart && cy <= sy + 14) DrawHeroCart(hdc, cx, cy, sx, sy + 10);
+    if (mounted) { DrawHeroHorse(hdc, sx, sy); sy -= 24; } // in the saddle
     DrawHeroAssetEx(hdc, sx, sy, FxI(1));
-    if (HeroAfloat()) {
-        GetIsoCoords(player_x, player_y, &sx, &sy);
-        DrawHeroBoat(hdc, sx, sy);
-    }
+    if (cart && cy > sy + 14) DrawHeroCart(hdc, cx, cy, sx, sy + 10);
 }
 
 void DrawFlyingArrow(HDC hdc) {

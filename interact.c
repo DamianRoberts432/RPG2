@@ -28,6 +28,39 @@ void RememberChoppedAppleTree(int x, int y) {
     }
 }
 
+int chop_frame = 0;
+static int chop_tx, chop_ty;
+static fx chop_px, chop_py;
+
+static void FellTree(int tx, int ty) {
+    SpawnTreeDebris(FxI(tx), FxI(ty));
+    int gained_wood = 3 + (rand() % 3);
+    AddMaterialToInventory("Wood", gained_wood);
+    if (IsAppleTree(tx, ty)) {
+        int apples = 2 + rand() % 3;
+        RememberChoppedAppleTree(tx, ty);
+        DropGroundLoot(FxI(tx), FxI(ty), LOOT_APPLE, apples);
+    }
+    VISUAL_MAP[ty][tx] = 0;
+    RememberTileCleared(tx, ty, 11);
+    sprintf(arpg_action_log, "CHOP: Felled a tree, +%d wood!", gained_wood);
+    if (BirdsFleeTree(tx, ty)) strcat(arpg_action_log, " Birds burst from the branches!");
+}
+
+// One step of a chop in progress: each strike lands at the end of a swing, the third fells the tree.
+void UpdateTreeChop(void) {
+    if (chop_frame <= 0) return;
+    if (in_cave || VISUAL_MAP[chop_ty][chop_tx] != 11) { chop_frame = 0; return; }
+    if (FxAbs(player_x - chop_px) > FX(0.05) || FxAbs(player_y - chop_py) > FX(0.05) || hero_hop_frame > 0) {
+        chop_frame = 0;
+        strcpy(arpg_action_log, "CHOP: You moved, so the tree still stands. Stand still to chop.");
+        return;
+    }
+    chop_frame--;
+    if (chop_frame == 0) FellTree(chop_tx, chop_ty);
+    else if (chop_frame % CHOP_SWING == 0) SpawnTreeDebris(FxI(chop_tx), FxI(chop_ty));
+}
+
 void HandleContextInteract(void) {
     if (town_menu) return;
     if (FishingActive()) { FishingPressX(); return; }
@@ -42,9 +75,13 @@ void HandleContextInteract(void) {
         ClaimCaveTreasureAndExit();
         return;
     }
+    // Caves are entered only through the crevice itself: standing in it or facing it, never by mining rock nearby.
     if (!in_cave && current_biome == BIOME_MOUNTAIN && IsNearPoint(FxI(torch_gate_x), FxI(torch_gate_y), FX(1.3))) {
-        EnterCave();
-        return;
+        int c = FxTrunc(player_x), r = FxTrunc(player_y), fc = FxTrunc(player_x + facing_x), fr = FxTrunc(player_y + facing_y);
+        if ((c == torch_gate_x && r == torch_gate_y) || (fc == torch_gate_x && fr == torch_gate_y)) {
+            EnterCave();
+            return;
+        }
     }
     // The bedroll sits one tile from its campfire, so X goes to whichever of
     // the two the hero is standing closer to.
@@ -138,19 +175,11 @@ void HandleContextInteract(void) {
     }
 
     if (target_tile == 11) {
+        if (chop_frame > 0) return; // already swinging
         if (has_axe) {
-            SpawnTreeDebris(FxI(target_x), FxI(target_y));
-            int gained_wood = 3 + (rand() % 3);
-            AddMaterialToInventory("Wood", gained_wood);
-            if (IsAppleTree(target_x, target_y)) {
-                int apples = 2 + rand() % 3;
-                RememberChoppedAppleTree(target_x, target_y);
-                DropGroundLoot(FxI(target_x), FxI(target_y), LOOT_APPLE, apples);
-            }
-            VISUAL_MAP[target_y][target_x] = 0;
-            RememberTileCleared(target_x, target_y, 11);
-            sprintf(arpg_action_log, "CHOP: Felled a tree, +%d wood!", gained_wood);
-            if (BirdsFleeTree(target_x, target_y)) strcat(arpg_action_log, " Birds burst from the branches!");
+            chop_frame = CHOP_SWING * 3; chop_tx = target_x; chop_ty = target_y; chop_px = player_x; chop_py = player_y;
+            SetHeroFacing8(FxI(target_x) + FX(0.5) - player_x, FxI(target_y) + FX(0.5) - player_y);
+            strcpy(arpg_action_log, "CHOP: Swinging the axe... stand still.");
         } else {
             strcpy(arpg_action_log, "CHOP: Need an Axe in inventory to chop trees!");
         }
