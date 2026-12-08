@@ -703,7 +703,7 @@ void UpdateVillageNPCs(void) {
                 npc->direction = DirectionOf(-ex, -ey); FolkLive(folk, 1);
                 continue;
             }
-            if (ed < FxI(6)) {
+            if (ed < FxI(6) && !FolkWeak(folk)) {
                 FolkLive(folk, 2);
                 if (ed > FX(0.8)) { npc->x += FxMul(FxDiv(ex, ed), FX(0.04)); npc->y += FxMul(FxDiv(ey, ed), FX(0.04)); npc->direction = DirectionOf(ex, ey); }
                 else if ((world_frame + i * 9) % 45 == 0) { village_kill = 1; HandleEnemyDamage(FX(0.3)); village_kill = 0; strcpy(arpg_action_log, "VILLAGERS: The townsfolk gang up on the intruder!"); }
