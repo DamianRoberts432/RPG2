@@ -877,6 +877,16 @@ static void DrawNpcProp(HDC hdc, int sx, int sy, int i) {
     int act = NpcActivity(i), busy = NpcAtWork(i);
     fx t = world_tick;
     COLORREF wood = RGB(120, 85, 50);
+    if (FolkTorch(i)) { // a watchman's or road warden's torch
+        int fl = FxTrunc(FxAbs(FxSinTurn(FxTurn64((int64_t)FxBits(t) / 2 + FxI(i)))) * 2), hr, mn;
+        PenLine(hdc, 3, wood, sx - 9, sy + 2, sx - 12, sy - 20);
+        HBRUSH flame = CreateSolidBrush(RGB(255, 150, 40)), core = CreateSolidBrush(RGB(255, 230, 120));
+        HGDIOBJ ob = SelectObject(hdc, flame), op = SelectObject(hdc, GetStockObject(NULL_PEN));
+        Ellipse(hdc, sx - 17, sy - 31 - fl, sx - 7, sy - 18); SelectObject(hdc, core); Ellipse(hdc, sx - 14, sy - 26 - fl, sx - 10, sy - 19);
+        SelectObject(hdc, ob); SelectObject(hdc, op); DeleteObject(flame); DeleteObject(core);
+        GetGameClock(&hr, &mn);
+        if (hr >= 18 || hr < 6) InjectDynamicGlowPass(hdc, sx - 12, sy - 22, 46, RGB(255, 170, 70), 70);
+    }
     if (act == NPC_SWEEP) {
         int sw = busy ? FxTrunc(FxSinTurn(FxTurn64((int64_t)FxBits(t) * 3 + FxI(i))) * 6) : 0;
         PenLine(hdc, 2, wood, sx + 5, sy - 6, sx + 3 + sw, sy + 12);
@@ -895,6 +905,11 @@ static void DrawNpcProp(HDC hdc, int sx, int sy, int i) {
             PenLine(hdc, 1, RGB(225, 225, 230), sx - 14, sy - 16, sx - 18, sy + 10 + bob);
             HBRUSH fl = CreateSolidBrush(RGB(220, 40, 30)); RECT fr = { sx - 20, sy + 9 + bob, sx - 16, sy + 12 + bob }; FillRect(hdc, &fr, fl); DeleteObject(fl);
         }
+    } else if (act == NPC_CHOP || act == NPC_MINE) { // an axe or a pick, swung at the tree or the rock
+        int up = busy ? FxTrunc(FxAbs(FxSinTurn(FxTurn64((int64_t)FxBits(t) * 2 + FxI(i)))) * 10) : 0;
+        PenLine(hdc, 2, wood, sx + 4, sy - 2, sx + 12, sy - 14 + up);
+        if (act == NPC_CHOP) { HBRUSH ax = CreateSolidBrush(RGB(170, 170, 180)); RECT h = { sx + 10, sy - 19 + up, sx + 16, sy - 12 + up }; FillRect(hdc, &h, ax); DeleteObject(ax); }
+        else PenLine(hdc, 2, RGB(150, 150, 160), sx + 6, sy - 16 + up, sx + 18, sy - 11 + up);
     } else if (act == NPC_HAMMER) {
         HBRUSH iron = CreateSolidBrush(RGB(55, 55, 62)), tub = CreateSolidBrush(RGB(60, 110, 170));
         RECT top = { sx + 10, sy + 4, sx + 24, sy + 9 }, base = { sx + 14, sy + 9, sx + 20, sy + 15 }, water = { sx + 24, sy + 8, sx + 33, sy + 15 };
@@ -1052,6 +1067,7 @@ void DrawVillage(HDC hdc) {
     DrawWishingWell(hdc);
     const fx NPC_SCALE = FX(1.2);
     for (int i = 0; i < village_npc_count; i++) {
+        if (village_npcs[i].type == NPC_GONE) continue;
         int sx, sy; GetIsoCoords(village_npcs[i].x, village_npcs[i].y, &sx, &sy);
         int look = i;
         if (village_npcs[i].type == 1) look = 3;          // merchant: gold tunic

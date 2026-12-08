@@ -499,7 +499,8 @@ void DrawTabbedMenuOverlay(HDC hdc) {
         { int map_side = WINDOW_HEIGHT - 280 < 1200 ? WINDOW_HEIGHT - 280 : 1200; // beside the map, under its side column
           RECT r = { 100 + map_side + 30, 160 + 456, WINDOW_WIDTH - 60, 160 + 516 };
           DrawText(hdc, buf, -1, &r, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
-          DrawSettlementPanel(hdc, r.left, 160 + 530, r.right, WINDOW_HEIGHT - 100); }
+          DrawSettlementPanel(hdc, r.left, 160 + 530, r.right, WINDOW_HEIGHT - 100);
+          DrawFolkPanel(hdc, r.left + 300, 160, r.right, 160 + 230); }
     } else if (current_menu_tab == MENU_TAB_QUESTS) {
         int mid = 90 + (WINDOW_WIDTH - 240) / 2;
         DrawPanel(hdc, 80, 150, mid - 14, WINDOW_HEIGHT - 112);

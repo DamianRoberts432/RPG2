@@ -390,6 +390,7 @@ void SpawnScreenEnemies(void) {
     int cap = EnemyCap();
     int n = cap / 2 + rand() % (cap / 2 + 1); // day 2-4, night 3-6
     if (village_light_count > 0) n /= 3; // villages are mostly safe
+    if (FolkRoadSafe()) n = 0; // the wardens keep the road between the sister towns clear
     for (int k = 0; k < n; k++) SpawnEnemyInFreeSlot();
 }
 
@@ -410,6 +411,7 @@ void UpdateEnemySpawns(void) {
     last_spawn = now;
     if (ScreenStillQuiet()) return; // thinned out recently: monsters stay away for a while
     if (village_light_count > 0 && rand() % 3) return;
+    if (FolkRoadSafe()) return;
     StoreEnemy();
     int alive = 0, farthest = -1; fx far_d = -FxI(1);
     for (int i = 0; i < MAX_ENEMIES; i++) {

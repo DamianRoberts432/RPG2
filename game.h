@@ -37,7 +37,7 @@ extern int merch_item_count;
 #define MAX_INVENTORY_ITEMS 100
 #define MAX_GROUND_LOOT 32
 #define MAX_DROPPED_ITEMS 32
-#define MAX_NPCS 10
+#define MAX_NPCS 18 // the AFK view keeps NPC slots 30 and 31 for the hero and the folk at home
 #define MAX_APPLE_TREES 8
 
 // Class-special "Y" ability tuning (cooldowns, pursuit-suppression windows,
@@ -141,8 +141,9 @@ extern const char *cloth_names[], *trim_names[];
 COLORREF HeroClothColor(COLORREF class_colour);
 COLORREF HeroTrimColor(void); // CLOTH_UNKNOWN when no trim
 int BarrelInfo(int i, fx *x, fx *y, int *intact);
-enum { NPC_IDLE, NPC_SWEEP, NPC_FARM, NPC_WATER, NPC_NATURE, NPC_HAMMER, NPC_INSPECT };
+enum { NPC_IDLE, NPC_SWEEP, NPC_FARM, NPC_WATER, NPC_NATURE, NPC_HAMMER, NPC_INSPECT, NPC_CHOP, NPC_MINE };
 int NpcActivity(int i);
+void NpcResetRoutine(int i);
 int NpcAtWork(int i);
 void NoteBarrelBroken(fx x, fx y);
 int IsBigTree(int tile_seed);
@@ -491,6 +492,7 @@ extern int cam_y;
 #include "palette.h"
 #include "worldgen.h"
 #include "story.h"
+#include "townsfolk.h"
 
 extern char town_banner[48];
 extern DWORD town_banner_until;

@@ -12,6 +12,7 @@ void StoryRowPick(int k);
 const char *StoryTitle(void);
 int StoryGoalText(char *out, size_t n);
 void DrawSettlementPanel(HDC hdc, int l, int t, int r, int b);
+int StoryBothStable(void);
 int StorySave(FILE *f);
 int StoryLoad(FILE *f);
 // Iron ore: rust-specked veins in mountain and cave rock.

@@ -368,6 +368,8 @@ void DrawSettlementPanel(HDC hdc, int l, int t, int r, int b) {
 }
 
 // --- Save block -------------------------------------------------------------------
+int StoryBothStable(void) { return S_STEP >= ST_DONE; }
+
 #define STORY_MAGIC 0x59525453 // "STRY"
 int StorySave(FILE *f) {
     int gx, gy; if (WorldSisterTown(&gx, &gy)) { S_PIN_X = gx + 1; S_PIN_Y = gy + 1; }

@@ -112,6 +112,7 @@ void ProcessGamepadInput(void) {
                 if (buttons & XINPUT_GAMEPAD_DPAD_RIGHT) { WorldMapMoveCursor(1, 0); last_tab_gp = GetTickCount(); }
                 if (buttons & XINPUT_GAMEPAD_DPAD_UP) { WorldMapMoveCursor(0, -1); last_tab_gp = GetTickCount(); }
                 if (buttons & XINPUT_GAMEPAD_DPAD_DOWN) { WorldMapMoveCursor(0, 1); last_tab_gp = GetTickCount(); }
+                if (buttons & XINPUT_GAMEPAD_Y) { FolkPickNext(); last_tab_gp = GetTickCount(); }
             }
             
             if (current_menu_tab == 2 && (buttons & XINPUT_GAMEPAD_BACK)) { RequestDeleteSave(); last_tab_gp = GetTickCount(); }
@@ -334,6 +335,7 @@ void ProcessGamepadInput(void) {
             if (GetAsyncKeyState(VK_RIGHT) & 0x8000) { WorldMapMoveCursor(1, 0); last_tab_kb = GetTickCount(); }
             if (GetAsyncKeyState(VK_UP) & 0x8000) { WorldMapMoveCursor(0, -1); last_tab_kb = GetTickCount(); }
             if (GetAsyncKeyState(VK_DOWN) & 0x8000) { WorldMapMoveCursor(0, 1); last_tab_kb = GetTickCount(); }
+            if (GetAsyncKeyState('T') & 0x8000) { FolkPickNext(); last_tab_kb = GetTickCount(); }
         }
         
         if (current_menu_tab == MENU_TAB_CARDS) {

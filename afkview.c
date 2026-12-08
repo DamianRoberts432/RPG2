@@ -115,7 +115,8 @@ static void GatherThings(void) {
         if (hp > FX(0.0)) AddThing(cur ? (enemy_x) : (enemies[i].x), cur ? (enemy_y) : (enemies[i].y), FX(0.0), FP_ENEMY, i * 32 + ((cur ? active_monster : enemies[i].type) & 31));
     }
     for (int i = 0; i < village_npc_count; i++)
-        if (village_npcs[i].type != 8) AddThing((village_npcs[i].x), (village_npcs[i].y), FX(0.0), FP_NPC, i * 16 + (village_npcs[i].type & 15));
+        if (village_npcs[i].type == NPC_GONE) continue;
+        else if (village_npcs[i].type != 8) AddThing((village_npcs[i].x), (village_npcs[i].y), FX(0.0), FP_NPC, i * 16 + (village_npcs[i].type & 15));
         else AddThing((village_npcs[i].x), (village_npcs[i].y), FX(0.0), FP_ALTAR, TownDeity());
     { // the same town details as in play: barrels, torches and fire pits, the castle stall and tent
         fx qx, qy; int intact;
@@ -911,7 +912,7 @@ static void HumanMesh(const FpThing *t) {
     }
     int zomb = enemy && type == MONSTER_ZOMBIE, skel = enemy && type == MONSTER_SKELLY; // zombies lurch slowly with arms out
     int moving = heading_moving, act = NPC_IDLE; // walk only when really moving; otherwise show the job they're at
-    if (!enemy && !hero && idx != 13 && idx < village_npc_count && !moving && NpcAtWork(idx)) act = NpcActivity(idx);
+    if (!enemy && !hero && idx != 31 && idx < village_npc_count && !moving && NpcAtWork(idx)) act = NpcActivity(idx);
     fx ph = Tk(now, zomb ? 260 : 140) + FxI(idx), wk = Tk(now, 190) + FxI(idx * 2); // stride and work rhythm
     if (zomb && moving) { // shamble: a quick step, a long drag, and the body yawing side to side
         fx u = FxMod(ph, FX(6.2831853)), wob = FxMul(FxSin(Tk(now, 520) + FxI(idx)), FX(0.14)), c = hcos, s = hsin;
@@ -1796,9 +1797,9 @@ void DrawHomeInterior(HDC hdc) {
     WallY(y1, x0, cx - FX(0.55), FX(0.0), FX(0.3), Dim(wall, FX(0.9)), -FX(1.0));
     WallY(y1, cx + FX(0.55), x1, FX(0.0), FX(0.3), Dim(wall, FX(0.9)), -FX(1.0));
     // the villager who lives here, and the hero
-    if (inside_home < 4) { FpThing r = { x0 + FX(1.7), y0 + FX(1.6), FX(0.0), FX(0.0), FP_NPC, (13 << 4) | (inside_home & 3) }; HumanMesh(&r); }
+    if (inside_home < 4) { FpThing r = { x0 + FX(1.7), y0 + FX(1.6), FX(0.0), FX(0.0), FP_NPC, (31 << 4) | (inside_home & 3) }; HumanMesh(&r); }
     else DrawHomeFurniture(x0, x1, y0, y1, cx, cy);
-    FpThing h = { (player_x), (player_y), FX(0.0), FX(0.0), FP_NPC, (14 << 4) | 15 };
+    FpThing h = { (player_x), (player_y), FX(0.0), FX(0.0), FP_NPC, (30 << 4) | 15 };
     HumanMesh(&h);
     DrawFaces(hdc, scene_lit);
 }
