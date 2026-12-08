@@ -330,11 +330,14 @@ static void ShapeMountains(int gc, int gr) {
 
 // The cliff band along a ground screen's edge that faces a mountain.
 static int CliffSide(int c, int r) {
+    static const int dx[4] = { 0, 1, 0, -1 }, dy[4] = { -1, 0, 1, 0 };
     if (in_cave || current_biome == BIOME_MOUNTAIN || current_screen_index >= 20000) return 0;
-    int side = r < 3 ? 1 : r > MAP_SIZE - 4 ? 4 : c < 3 ? 8 : c > MAP_SIZE - 4 ? 2 : 0;
-    int dx = side == 2 ? 1 : side == 8 ? -1 : 0, dy = side == 4 ? 1 : side == 1 ? -1 : 0;
-    int nx = screen_grid_x + dx, ny = screen_grid_y + dy;
-    return side && nx >= 0 && ny >= 0 && nx < META_GRID_SIZE && ny < META_GRID_SIZE && WorldBiomeAt(nx, ny) == BIOME_MOUNTAIN ? side : 0;
+    for (int s = 0; s < 4; s++) {
+        int in_band = s == 0 ? r < 3 : s == 1 ? c > MAP_SIZE - 4 : s == 2 ? r > MAP_SIZE - 4 : c < 3;
+        int nx = screen_grid_x + dx[s], ny = screen_grid_y + dy[s];
+        if (in_band && nx >= 0 && ny >= 0 && nx < META_GRID_SIZE && ny < META_GRID_SIZE && WorldBiomeAt(nx, ny) == BIOME_MOUNTAIN) return 1 << s;
+    }
+    return 0;
 }
 int IsCliffTile(int c, int r) { return c >= 0 && r >= 0 && c < MAP_SIZE && r < MAP_SIZE && VISUAL_MAP[r][c] == 1 && CliffSide(c, r); }
 
