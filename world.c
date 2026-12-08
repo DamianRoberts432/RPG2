@@ -295,9 +295,11 @@ static int MountainTrail(int cell, int side) { // side bits: 1 north, 2 east, 4 
 
 int MountainIsPeak(int cell) { return ((unsigned int)cell * 3266489917u >> 15) % 3u == 0 && !MountainHasCave(cell); }
 
-static void CliffEdge(int side, int gap, int depth) {
+#define TRAIL_K0 (MAP_SIZE / 2 - 3)
+static void CliffEdge(int side, int trail, int road, int depth) {
     for (int k = 0; k < MAP_SIZE; k++) {
-        if (gap && k >= MAP_SIZE / 2 - 3 && k <= MAP_SIZE / 2 + 2) continue;
+        if (trail && k >= TRAIL_K0 && k <= TRAIL_K0 + 5) continue;
+        if (road && k >= MAP_SIZE / 2 - 2 && k <= MAP_SIZE / 2 + 1) continue; // a highway always gets its own way up
         for (int d = 0; d < depth; d++) {
             if (d == depth - 1 && RainHash(k * 31 + side) % 3 == 0) continue; // ragged foot of the cliff
             int r = side == 1 ? d : side == 4 ? MAP_SIZE - 1 - d : k, c = side == 8 ? d : side == 2 ? MAP_SIZE - 1 - d : k;
@@ -314,7 +316,7 @@ static void ShapeMountains(int gc, int gr) {
         int side = 1 << s, nx = gc + dx[s], ny = gr + dy[s];
         if (nx < 0 || ny < 0 || nx >= META_GRID_SIZE || ny >= META_GRID_SIZE) continue;
         int nb = WorldBiomeAt(nx, ny), facing = 1 << ((s + 2) % 4);
-        if (current_biome != BIOME_MOUNTAIN && nb == BIOME_MOUNTAIN) CliffEdge(side, MountainTrail(ny * META_GRID_SIZE + nx, facing), 2);
+        if (current_biome != BIOME_MOUNTAIN && nb == BIOME_MOUNTAIN) CliffEdge(side, MountainTrail(ny * META_GRID_SIZE + nx, facing), WorldRoadBits(gc, gr) & side, 2);
     }
     if (current_biome != BIOME_MOUNTAIN) return;
     for (int r = 4; r < MAP_SIZE - 4; r++) for (int c = 4; c < MAP_SIZE - 4; c++) // fewer loose boulders: easier to cross
