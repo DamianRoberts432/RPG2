@@ -1077,7 +1077,7 @@ void DrawVillage(HDC hdc) {
         else {
             int d = village_npcs[i].direction; // iso: +y walks screen-left, +x screen-right; up/left turn their backs
             villager_facing = d == FACE_DOWN ? -1 : d == FACE_RIGHT ? 1 : 2;
-            DrawZeldaStyleVillager(hdc, sx, sy, look, NPC_SCALE);
+            DrawZeldaStyleVillager(hdc, sx, sy, look, i == StoryKidNpc() ? FX(0.85) : NPC_SCALE); // little Pip is a child
             villager_facing = 0;
             DrawNpcProp(hdc, sx, sy, i);
         }

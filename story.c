@@ -127,7 +127,9 @@ int StoryGoalText(char *out, size_t n) {
 enum { R_GIVE, R_WHO, R_WHERE, R_HOW, R_ACCEPT, R_FORGE, R_THRONE, R_FOOD, R_WOOD, R_STONE, R_WELL, R_RELIC, R_CHAT, R_NEXT };
 enum { MODE_IDLE = -1 };
 static int talk_mode = MODE_IDLE, talk_idx = -1, row_n = 0, row_kind[12];
-static char row_text[12][96], title_buf[48];
+static char row_text[12][96], title_buf[48], hero_said[96];
+static int talk_major = 0; // story talks get the close-up camera; small talk doesn't
+static DWORD hero_said_at;
 
 static void AddStoryRow(int kind, const char *text) { if (row_n < 12) { row_kind[row_n] = kind; snprintf(row_text[row_n++], sizeof(row_text[0]), "%s", text); } }
 static void BuildStoryRows(void) {
@@ -153,6 +155,13 @@ static void BuildStoryRows(void) {
         AddStoryRow(R_WHO, "Who are you?"); AddStoryRow(R_WHERE, "Where do I find what you need?"); AddStoryRow(R_HOW, "How do I help?");
     } else { AddStoryRow(R_CHAT, "Chat"); AddStoryRow(R_NEXT, "What should I do next?"); }
 }
+int StoryCloseUp(int *npc, int *king) {
+    if (!talk_major || town_menu != TM_STORY || !Valid(talk_idx)) return 0;
+    *npc = talk_idx; *king = village_npcs[talk_idx].type == 6;
+    return 1;
+}
+const char *StoryHeroLine(DWORD *at) { *at = hero_said_at; return hero_said[0] ? hero_said : 0; }
+int StoryKidNpc(void) { return Valid(story_kid) ? story_kid : -1; }
 int StoryRowCount(void) { BuildStoryRows(); return row_n; }
 const char *StoryRowText(int k) { return k >= 0 && k < row_n ? row_text[k] : ""; }
 const char *StoryTitle(void) { return title_buf; }
@@ -179,7 +188,7 @@ static void SayStep(const char *fmt) {
     TownSay(line_buf);
 }
 static void Open(int mode, int idx, const char *title, const char *line) {
-    talk_mode = mode; talk_idx = idx;
+    talk_mode = mode; talk_idx = idx; talk_major = mode != MODE_IDLE; hero_said[0] = 0;
     snprintf(title_buf, sizeof(title_buf), "%s", title);
     for (char *p = title_buf; *p; p++) if (*p >= 'a' && *p <= 'z') *p -= 32;
     OpenTownMenu(TM_STORY);
@@ -249,6 +258,7 @@ void StoryRowPick(int k) {
     BuildStoryRows();
     if (k < 0 || k >= row_n) return;
     int m = talk_mode, kind = row_kind[k];
+    if (kind != R_FORGE && kind != R_THRONE) { snprintf(hero_said, sizeof(hero_said), "%s", row_text[k]); hero_said_at = GetTickCount(); }
     const StoryStep *s = m >= ST_WAKE && m < ST_SISTER ? &steps[m] : 0;
     char h[200];
     switch (kind) {

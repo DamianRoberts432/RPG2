@@ -25,6 +25,8 @@ static int thing_count, horizon, bobber_sx = -1, bobber_sy;
 static fx yaw, pitch, focal;
 static fx eye_x, eye_y, eye_z = FP_EYE;
 static int hill_view = 0; // the outdoor view follows the rolling ground; rooms stay flat
+static int talk_cam = 0, talk_who = -1, talk_kid = -1; // story close-ups: who is talking, and little Pip
+static fx talk_face_npc, talk_face_hero;
 
 int AfkViewActive(void) { return AfkViewMs() >= FP_ZOOM_MS + FP_DIP_MS; }
 
@@ -879,6 +881,7 @@ static void HumanMesh(const FpThing *t) {
     DWORD now = GetTickCount();
     int enemy = t->kind == FP_ENEMY, idx = enemy ? t->seed >> 5 : t->seed >> 4, type = enemy ? t->seed & 31 : t->seed & 15;
     fx h = HeadingFor((enemy ? 100 : 108) + (idx & 15), t->x, t->y), x = t->x, y = t->y;
+    if (talk_cam && !enemy && (idx == talk_who || idx == 30)) h = idx == 30 ? talk_face_hero : talk_face_npc; // face each other while talking
     hcos = FxCos(h); hsin = FxSin(h);
     fx S = FX(1.0); int horns = 0, crown = 0, hero = 0;
     COLORREF skin = RGB(225, 185, 150), cloth = RGB(70, 100, 170), legs = RGB(70, 55, 45), eye = RGB(12, 10, 10);
@@ -900,6 +903,7 @@ static void HumanMesh(const FpThing *t) {
             cloth = cc != CLOTH_UNKNOWN ? cc : HeroClothColor(RGB(60, 80, 150)); eye = HeroEyeColor(); hero = 1; crown = 0;
         }
     }
+    if (!enemy && !hero && idx == talk_kid) S = FX(0.7); // little Pip is a child
     fx dx = (player_x) - x, dy = (player_y) - y, swing = FX(0.0);
     if (enemy && FxMul(dx, dx) + FxMul(dy, dy) < FX(2.6)) { fx ph = FxMod(Tk(now, 455), FX(1.0)); if (ph < FX(0.45)) swing = FxSin(FxMul(FxDiv(ph, FX(0.45)), FX(3.14159))); }
     if (enemy && IS_MYTHIC_MONSTER(type)) { BeastMesh(x, y, type, idx, swing); return; }
@@ -1492,16 +1496,8 @@ static void DrawWeather(HDC hdc) {
     }
 }
 
-void DrawAfkView(HDC hdc) {
-    static int was_on = 0;
-    int ms = AfkViewMs();
-    if (ms < FP_ZOOM_MS) { was_on = 0; return; }
-    if (ms < FP_ZOOM_MS + FP_DIP_MS) { FillWindowAlpha(hdc, RGB(0, 0, 0), (ms - FP_ZOOM_MS) * 255 / FP_DIP_MS); was_on = 0; return; }
-    eye_x = (player_x); eye_y = (player_y); eye_z = FP_EYE + HillFx(player_x, player_y) / 32; hill_view = 1;
-    GatherThings();
-    UpdateGaze(!was_on); was_on = 1;
-    focal = FxDiv(FxI(WINDOW_WIDTH / 2), FxTan(FP_FOV / 2));
-    horizon = FxTrunc(WINDOW_HEIGHT * FX(0.55) + FxMul(pitch * WINDOW_HEIGHT, FX(0.7)));
+// The polygon world from the current eye, yaw and horizon.
+static void DrawScene(HDC hdc) {
     fx light = FxAbs(FxSin((day_night_cycle_accumulator)));
     if (NightVisionActive() && light < FX(0.6)) light = FX(0.6);
     if (in_cave) light = FX(0.35);
@@ -1553,8 +1549,77 @@ void DrawAfkView(HDC hdc) {
         Stroke(hdc, WINDOW_WIDTH * 5 / 6, WINDOW_HEIGHT + 6, tip_x, tip_y, 5, RGB(110, 75, 40));
         Stroke(hdc, tip_x, tip_y, bobber_sx, bobber_sy, 1, RGB(225, 225, 225));
     }
+}
+
+void DrawAfkView(HDC hdc) {
+    static int was_on = 0;
+    int ms = AfkViewMs();
+    if (ms < FP_ZOOM_MS) { was_on = 0; return; }
+    if (ms < FP_ZOOM_MS + FP_DIP_MS) { FillWindowAlpha(hdc, RGB(0, 0, 0), (ms - FP_ZOOM_MS) * 255 / FP_DIP_MS); was_on = 0; return; }
+    eye_x = (player_x); eye_y = (player_y); eye_z = FP_EYE + HillFx(player_x, player_y) / 32; hill_view = 1;
+    GatherThings(); talk_kid = StoryKidNpc();
+    UpdateGaze(!was_on); was_on = 1;
+    focal = FxDiv(FxI(WINDOW_WIDTH / 2), FxTan(FP_FOV / 2));
+    horizon = FxTrunc(WINDOW_HEIGHT * FX(0.55) + FxMul(pitch * WINDOW_HEIGHT, FX(0.7)));
+    DrawScene(hdc);
     int fade_in = ms - FP_ZOOM_MS - FP_DIP_MS;
     if (fade_in < FP_DIP_MS) FillWindowAlpha(hdc, RGB(0, 0, 0), 255 - fade_in * 255 / FP_DIP_MS);
+}
+
+// Story close-ups. A major conversation cuts to the polygon view: most hold an
+// AFK-style close-up on the speaker, seen through the hero's eyes. The King
+// gets the classic two-shot instead, over the hero's shoulder while he speaks
+// and over his shoulder onto the hero for a moment after the hero answers.
+// Same faces, same depth sort and the same bounded thing list as the AFK view.
+#define TALK_HERO_MS 1900
+static void TalkFrame(fx ex, fx ey, fx ez, fx tx, fx ty, fx tz, int at_x, int at_y) {
+    eye_x = ex; eye_y = ey; eye_z = ez + HillFx(ex, ey) / 32; hill_view = 1;
+    fx off = FxAtan2(FxI(WINDOW_WIDTH / 2 - at_x), focal), dx = tx - ex, dy = ty - ey;
+    yaw = Wrap(FxAtan2(dy, dx) + off);
+    fx f = FxMul(FxLen(dx, dy), FxCos(off));
+    horizon = at_y - ScreenOf(eye_z - tz - HillFx(tx, ty) / 32, f < FX(0.3) ? FX(0.3) : f);
+}
+void DrawTalkView(HDC hdc) {
+    static int was_on = 0, last_npc = -1, last_shot = -1; static DWORD shot_at;
+    int npc, king; DWORD said_at = 0;
+    talk_cam = 0;
+    if (is_menu_open || inside_home >= 0 || !StoryCloseUp(&npc, &king)) { was_on = 0; return; }
+    const char *said = StoryHeroLine(&said_at);
+    DWORD now = GetTickCount();
+    int shot = king && said && now - said_at < TALK_HERO_MS; // 1: the hero speaks, seen past the King
+    if (!was_on || npc != last_npc || shot != last_shot) shot_at = now;
+    was_on = 1; last_npc = npc; last_shot = shot;
+    NPCEntity *n = &village_npcs[npc];
+    fx dx = (player_x) - n->x, dy = (player_y) - n->y;
+    fx a = FxLen(dx, dy) < FX(0.3) ? Wrap(FxAtan2(facing_y, facing_x) + FX(3.14159)) : FxAtan2(dy, dx); // from the speaker towards the hero
+    fx ux = FxCos(a), uy = FxSin(a), px = -uy, py = ux;
+    talk_cam = 1; talk_who = npc; talk_kid = StoryKidNpc();
+    talk_face_npc = a; talk_face_hero = Wrap(a + FX(3.14159));
+    fx k = FxDiv(FxI((int)(now - shot_at < 2600 ? now - shot_at : 2600)), FxI(2600)), push = FxMul(FX(0.18), FxMul(FX(1.0) - k, FX(1.0) - k)); // a slow push in after each cut
+    fx head = npc == talk_kid ? FX(0.47) : FX(0.67);
+    fx back = (npc == talk_kid ? FX(0.55) : FX(0.7)) + push; // head and shoulders
+    focal = FxDiv(FxI(WINDOW_WIDTH / 2), FxTan(FP_FOV / 2));
+    GatherThings();
+    if (king && thing_count < FP_MAX_THINGS) things[thing_count++] = (FpThing){ (player_x), (player_y), FX(0.0), FX(0.0), FP_NPC, (30 << 4) | 15 }; // the hero is in shot
+    if (!king) // close on the speaker's head and shoulders, left of the dialogue box
+        TalkFrame(n->x + FxMul(ux, back), n->y + FxMul(uy, back), head - FX(0.03), n->x, n->y, head, WINDOW_WIDTH * 30 / 100, WINDOW_HEIGHT * 36 / 100);
+    else if (!shot) // over the hero's shoulder onto the King
+        TalkFrame((player_x) + FxMul(ux, FX(0.85) + push) - FxMul(px, FX(0.32)), (player_y) + FxMul(uy, FX(0.85) + push) - FxMul(py, FX(0.32)), FX(0.86), n->x, n->y, FX(0.67), WINDOW_WIDTH * 38 / 100, WINDOW_HEIGHT * 34 / 100);
+    else // the reverse shot: past the King onto the hero
+        TalkFrame(n->x - FxMul(ux, FX(0.85) + push) + FxMul(px, FX(0.32)), n->y - FxMul(uy, FX(0.85) + push) + FxMul(py, FX(0.32)), FX(0.86), (player_x), (player_y), FX(0.67), WINDOW_WIDTH * 38 / 100, WINDOW_HEIGHT * 34 / 100);
+    DrawScene(hdc);
+    talk_cam = 0;
+    HBRUSH bar = (HBRUSH)GetStockObject(BLACK_BRUSH); // letterbox bars
+    RECT top = { 0, 0, WINDOW_WIDTH, 46 }, bot = { 0, WINDOW_HEIGHT - 46, WINDOW_WIDTH, WINDOW_HEIGHT };
+    FillRect(hdc, &top, bar); FillRect(hdc, &bot, bar);
+    if (said && now - said_at < TALK_HERO_MS) { // what the hero just said, as a caption under the shot
+        char line[128]; snprintf(line, sizeof(line), "You: %s", said);
+        RECT cap = { 60, WINDOW_HEIGHT - 150, 1060, WINDOW_HEIGHT - 96 };
+        FillWindowAlpha(hdc, RGB(0, 0, 0), 0); // keeps GDI state as the AFK fades leave it
+        HBRUSH bg = CreateSolidBrush(RGB(18, 20, 28)); FillRect(hdc, &cap, bg); DeleteObject(bg);
+        SetBkMode(hdc, TRANSPARENT); SetTextColor(hdc, RGB(255, 235, 100));
+        cap.left += 18; DrawText(hdc, line, -1, &cap, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+    }
 }
 
 // Walk-in village homes: X at a cottage door steps into a polygon room drawn
