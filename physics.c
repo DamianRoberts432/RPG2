@@ -103,6 +103,7 @@ void UpdateGamePhysics(void) {
     UpdateCacheDiggers();
     ExpireDroppedItems();
     UpdateIceSlide();
+    UpdateTreeChop();
     UpdateDebrisTwigs();
     if (is_running) {
         stamina_rest_timer = 0;
@@ -368,5 +369,5 @@ void UpdateIceSlide(void) {
         if (ny == player_y) ice_vy = FxI(0);
         player_x = nx; player_y = ny;
     } else ice_vx = ice_vy = FxI(0);
-    ice_vx = FxMul(ice_vx, FX(0.99)); ice_vy = FxMul(ice_vy, FX(0.99));
+    ice_vx = FxMul(ice_vx, FX(0.95)); ice_vy = FxMul(ice_vy, FX(0.95));
 }

@@ -370,6 +370,8 @@ static void TileInfo(int gx, int gy, char *info, size_t n) {
     if (b == BIOME_MOUNTAIN && MountainHasCave(screen) && !(p & POI_TREASURE_FOUND)) strncat(info, " - cave treasure (unclaimed)", n - strlen(info) - 1);
 }
 
+static char wm_cursor_info[300];
+
 void DrawWorldMapPanel(HDC hdc, int left, int top, int max_w, int max_h) {
     // world_map_zoom 1 shows the whole 64x64 world; 2/4/8 show a window
     // centred on the hero's screen. Unexplored cells stay dark until visited.
@@ -510,15 +512,14 @@ void DrawWorldMapPanel(HDC hdc, int left, int top, int max_w, int max_h) {
         char info[300];
         TileInfo(gx, gy, info, sizeof(info));
         if (gx == screen_grid_x && gy == screen_grid_y) strncat(info, " - you are here", sizeof(info) - strlen(info) - 1);
-        SetBkMode(hdc, TRANSPARENT); SetTextColor(hdc, RGB(255, 255, 255));
-        TextOut(hdc, left, top + rows * cs + 12, info, (int)strlen(info));
-        SetTextColor(hdc, RGB(150, 160, 170));
-        TextOut(hdc, left, top + rows * cs + 32, "Arrows / D-pad / click: move the white cursor", 45);
+        strncpy(wm_cursor_info, info, sizeof(wm_cursor_info) - 1);
     }
     DeleteObject(water); DeleteObject(home); DeleteObject(castle_wall); DeleteObject(castle_tower);
     DeleteObject(sand); DeleteObject(treasure); DeleteObject(treasure_edge);
 
-    int lx = left + cols * cs + 30, ly = top;
+    // The side column stays put whatever the zoom, so its text never moves or overlaps the map.
+    int lx = left + (max_w < max_h ? max_w : max_h) + 30, ly = top;
+    RECT wrap;
     SetTextColor(hdc, RGB(220, 225, 230)); SetBkMode(hdc, TRANSPARENT);
     TextOut(hdc, lx, ly, "LEGEND", 6);
     DrawLegendSwatch(hdc, lx, ly + 22, RGB(255, 255, 255), "You are here");
@@ -538,5 +539,13 @@ void DrawWorldMapPanel(HDC hdc, int left, int top, int max_w, int max_h) {
     SetTextColor(hdc, RGB(220, 225, 230));
     TextOut(hdc, lx, ly + 236, "YOU ARE HERE", 12);
     SetTextColor(hdc, RGB(255, 240, 120));
-    TextOut(hdc, lx, ly + 258, here, (int)strlen(here));
+    wrap.left = lx; wrap.top = ly + 258; wrap.right = WINDOW_WIDTH - 60; wrap.bottom = ly + 318;
+    DrawText(hdc, here, -1, &wrap, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
+    SetTextColor(hdc, RGB(220, 225, 230));
+    TextOut(hdc, lx, ly + 330, "WHITE CURSOR", 12);
+    SetTextColor(hdc, RGB(255, 255, 255));
+    wrap.top = ly + 352; wrap.bottom = ly + 412;
+    DrawText(hdc, wm_cursor_info, -1, &wrap, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
+    SetTextColor(hdc, RGB(150, 160, 170));
+    TextOut(hdc, lx, ly + 418, "Arrows / D-pad / click: move the white cursor", 45);
 }

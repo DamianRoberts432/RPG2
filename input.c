@@ -489,7 +489,7 @@ void ProcessGamepadInput(void) {
         UpdateMouseInput(&dx, &dy);
         static int hop_was_down = 0;
         int hop_down = gp_hop_down || (GetAsyncKeyState('J') & 0x8000) != 0;
-        if (hop_down && !hop_was_down && player_stamina > FxI(5)) { // press again on the way down for a double jump
+        if (hop_down && !hop_was_down && player_stamina > FxI(5) && !HeroAfloat()) { // press again on the way down for a double jump
             if (hero_hop_frame == 0) { StartHeroHop(0); player_stamina -= FxI(5); }
             else if (!hero_hop_double && hero_hop_frame <= hero_hop_len / 2 + 2) { StartHeroHop(1); player_stamina -= FxI(8); }
         }
@@ -499,12 +499,12 @@ void ProcessGamepadInput(void) {
         if (dx != FxI(0) || dy != FxI(0)) {
             is_running = 1; run_bob = FxWrapAdd(run_bob, FX(0.4));
             fx race_mult = GetRaceSpeedMultiplier();
-            fx speed = FxMul(FxMul(FxMul(FX(0.15), race_mult), WeightSpeedFactor()), FxI(1) + FX(0.02) * stat_spent[1]); if (speed < FX(0.01)) speed = FxI(0);
+            fx speed = FxMul(FxMul(FxMul(FX(0.135), race_mult), WeightSpeedFactor()), FxI(1) + FX(0.02) * stat_spent[1]); if (speed < FX(0.01)) speed = FxI(0);
             if (speed <= FxI(0)) strcpy(arpg_action_log, "OVERLOADED: Too heavy to move! Drop something.");
             // Sprint and exhaustion stay close to the walking pace: sprinting helps you
             // cross a screen, not skip it, and tired legs only drag a little.
-            if (HeroMounted()) speed = FxMul(speed, FX(1.6)); // the horse does the running: no stamina spent
-            else if (running && !HeroExhausted()) { speed = FxMul(speed, FX(1.3)); player_stamina -= FX(0.15); }
+            if (HeroMounted()) speed = FxMul(speed, FX(1.78)); // the horse does the running: no stamina spent
+            else if (running && !HeroExhausted()) { speed = FxMul(speed, FX(1.44)); player_stamina -= FX(0.15); }
             if (!HeroMounted() && (HeroExhausted() || player_stamina <= FxI(0))) speed = FxMul(speed, FX(0.8)); // one penalty, never stacked
             if (player_stamina <= FxI(0)) {
                 strcpy(arpg_action_log, "Exhausted! Rest to recover stamina.");
@@ -515,8 +515,8 @@ void ProcessGamepadInput(void) {
             if (IsOnSlipperyGround()) {
                 // On ice the hero speeds up and turns gradually; UpdateIceSlide
                 // carries the momentum every frame, so they glide to a stop.
-                ice_vx += FxMul(FxMul(dx, speed) - ice_vx, FX(0.08));
-                ice_vy += FxMul(FxMul(dy, speed) - ice_vy, FX(0.08));
+                ice_vx += FxMul(FxMul(dx, speed) - ice_vx, FX(0.14));
+                ice_vy += FxMul(FxMul(dy, speed) - ice_vy, FX(0.14));
             } else {
                 fx tx = player_x + FxMul(dx, speed), ty = player_y + FxMul(dy, speed);
                 fx nx, ny;

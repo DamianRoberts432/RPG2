@@ -370,6 +370,11 @@ extern int hero_hop_frame;
 extern int hero_hop_len, hero_hop_double, melee_combo_step;
 fx HeroHopHeight(void);
 void StartHeroHop(int second);
+int HeroAfloat(void);
+// Felling a tree: three axe strikes while standing still; stepping away stops it.
+#define CHOP_SWING 12
+extern int chop_frame;
+void UpdateTreeChop(void);
 void HurtHero(fx dmg);
 void EnemyAttackHero(int e);
 fx RaceVisionTiles(void);
