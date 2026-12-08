@@ -143,6 +143,7 @@ void FolkLive(int f, int what) { if (f >= 0 && f < FOLK_N) { folk_live[f] = (uin
 static int8_t npc_folk[MAX_NPCS];
 static uint8_t npc_out[MAX_NPCS];
 static int folk_screen = -1, trav_a = 0, trav_b = 1, trav_leg = 0;
+int VillageNpcsHere(void) { int n = 0; for (int i = 0; i < village_npc_count; i++) n += npc_folk[i] < 0; return n; } // not counting folk passing through
 int FolkOfNpc(int i) { return folk_screen == current_screen_index && i >= 0 && i < village_npc_count ? npc_folk[i] : -1; }
 static int OpenScreen(void) { return !in_cave && (current_screen_index < 20000 || current_screen_index >= 30000); }
 static int ShouldBeHere(int f) {

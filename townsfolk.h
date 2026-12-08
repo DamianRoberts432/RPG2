@@ -5,6 +5,7 @@ void FolkWorldChanged(void);
 void FolkAddNPCs(void);
 void FolkUpdate(void);
 int FolkOfNpc(int i);
+int VillageNpcsHere(void);
 int FolkMove(int i);
 int FolkActivity(int i);
 int FolkTorch(int i);

@@ -68,13 +68,13 @@ void RecordCurrentScreenOnMap(void) {
     int gx = screen_grid_x, gy = screen_grid_y;
     if (in_cave || current_biome == BIOME_CAVE || !CellInWorld(gx, gy)) return;
     if (current_biome != BIOME_CASTLE) RecordMapThumb(gx, gy);
-    if (current_biome == BIOME_CASTLE || village_npc_count > 0) {
+    if (current_biome == BIOME_CASTLE || VillageNpcsHere() > 0) {
         if (current_screen_index >= 30000) map_poi[gy][gx] |= POI_TOWN_ALT;
         else map_poi[gy][gx] &= (uint8_t)~POI_TOWN_ALT;
     }
     if (current_biome == BIOME_CASTLE) { map_poi[gy][gx] |= POI_CASTLE; return; }
     map_poi[gy][gx] &= (uint8_t)~POI_CASTLE;
-    if (village_npc_count > 0) map_poi[gy][gx] |= POI_VILLAGE;
+    if (VillageNpcsHere() > 0) map_poi[gy][gx] |= POI_VILLAGE;
     else map_poi[gy][gx] &= (uint8_t)~POI_VILLAGE;
 }
 
