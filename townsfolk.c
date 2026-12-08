@@ -102,8 +102,8 @@ void FolkWorldChanged(void) { routes_ok = 0; }
 
 // --- The day: sleep, walk out, work, walk home ---------------------------------------
 static int Minute(void) { int h, m; GetGameClock(&h, &m); return h * 60 + m; }
-static int State(int f, int *step) {
-    int t = Minute(), n = route_n[f];
+static int StateAt(int f, int t, int *step) {
+    int n = route_n[f];
     *step = 0;
     if (folk_rest[f]) return FS_REST;
     if (f % FOLK_PER_TOWN == J_WATCH) return t >= 1080 || t < 360 ? FS_WORK : t < 840 ? FS_SLEEP : FS_HOME;
@@ -113,6 +113,7 @@ static int State(int f, int *step) {
     if (t < 1140) { if (n < 2) return FS_HOME; *step = (n - 1) - (t - 1020) * (n - 1) / 120; return FS_BACK; }
     return FS_HOME;
 }
+static int State(int f, int *step) { return StateAt(f, Minute(), step); }
 static int FolkCell(int f, int *gx, int *gy) {
     int s; if (!route_n[f]) return 0;
     State(f, &s);
@@ -256,7 +257,7 @@ void FolkUpdate(void) {
     while (now - folk_stamp >= 6) {
         folk_stamp += 6;
         for (int f = 0; f < FOLK_N; f++) {
-            int s, st = State(f, &s), gain = st == FS_REST || st == FS_SLEEP || st == FS_HOME ? 1 : (folk_stamp / 6) % 5 == 0;
+            int s, st = StateAt(f, folk_stamp % 1440, &s), gain = st == FS_REST || st == FS_SLEEP || st == FS_HOME ? 1 : (folk_stamp / 6) % 5 == 0;
             if (folk_hp[f] < 100) folk_hp[f] = (int16_t)(folk_hp[f] + gain);
             if (folk_rest[f] && folk_hp[f] >= 90) folk_rest[f] = 0;
         }
