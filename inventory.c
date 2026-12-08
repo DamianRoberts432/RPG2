@@ -159,6 +159,8 @@ fx GetNamedItemWeight(const char *name) {
     if (strcmp(name, "Garlic") == 0) return FX(0.2);
     if (strcmp(name, "Wood Cart") == 0) return FxI(6);
     if (strcmp(name, "Hoe") == 0) return FxI(2);
+    if (strcmp(name, "Rope") == 0) return FxI(1);
+    if (strcmp(name, "Grappling Hook") == 0) return FxI(2);
     if (strcmp(name, "Seeds") == 0) return FX(0.1);
     if (strcmp(name, "Turnip") == 0 || strcmp(name, "Carrot") == 0) return FX(0.5);
     if (strcmp(name, "Iron Ore") == 0) return HasInventoryItem("Wood Cart") ? FX(0.2) : FX(0.8);

@@ -31,11 +31,11 @@ static const StoryStep steps[ST_SISTER] = {
       "Bram: I'm the carpenter. Every roof in Elysium is my work, and every leak is my shame.",
       "Bram: Trees stand all around Elysium. The forests past the fields have the best timber.",
       "Bram: Pick the Axe in your pack, stand still by a tree and press X. Three swings fell it. Hand over what you carry, a bit at a time.",
-      "Bram: That's all 100! The homes will stand another winter. The blacksmith wants a word with you." },
+      "Bram: That's all 100! The homes will stand another winter. Here's 200 gold. The blacksmith will send you into the mountains, so buy a Rope and a Grappling Hook first: the cliffs are sheer." },
     { "Blacksmith", "Stone", "Iron Ore", 100, 100,
       "Blacksmith: Bram says you work hard. I need 100 Stone and 100 Iron Ore for tools, nails and hinges.",
       "Blacksmith: I forge every tool in Elysium. No iron, no hoes, no swords.",
-      "Blacksmith: Stone lies in the mountains and in the fields near them. Iron veins are rocks with rusty specks, in mountain rock and deep in caves.",
+      "Blacksmith: Stone lies in the mountains and in the fields near them. Iron veins are rocks with rusty specks, in mountain rock and deep in caves. Mountain cliffs are sheer: buy a Rope and a Grappling Hook from the merchant to climb them.",
       "Blacksmith: Pick the Pickaxe in your pack and press X facing a rock. A rust-specked rock gives Iron Ore.",
       "Blacksmith: Good iron! Now Elysium can make its own tools. Old Oona the fishwife was asking after you." },
     { "Fishwife Oona", "Fish", "Apple", 50, 50,
@@ -279,6 +279,7 @@ void StoryRowPick(int k) {
         if (!strncmp(who, "Carpenter ", 10) || !strncmp(who, "Fishwife ", 9) || !strncmp(who, "Farmer ", 7)) who = strchr(who, ' ') + 1;
         if (S_GOT_A >= s->na && S_GOT_B >= s->nb) {
             TownSay(s->thanks);
+            if (m == ST_WOOD) gold_count += 200; // enough for the Rope and Grappling Hook before the mountain iron
             KarmaAdjust(2, 0, 0, 5);
             AddLegend("%s", m == ST_WOOD ? "rebuilt the homes of Elysium" : m == ST_STONE ? "brought iron to the forge of Elysium" : m == ST_FOOD ? "filled the larder of Elysium" : "planted the first fields of Elysium");
             S_STEP++; S_GOT_A = S_GOT_B = 0; talk_mode = MODE_IDLE;

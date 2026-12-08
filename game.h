@@ -28,7 +28,7 @@
 #define MAX_BUTTERFLIES 8
 #define DEBRIS_MAX 16
 #define MAX_CRITTERS 6
-#define MERCH_BASE_ITEMS 54
+#define MERCH_BASE_ITEMS 63
 #define MERCH_CAPACITY 72 // room for NewItem lines from the Update folder
 #define MERCH_ITEMS merch_item_count
 extern int merch_item_count;
@@ -48,6 +48,10 @@ extern int merch_item_count;
 // the ability can be used again.
 #define FACING_CONE_DOT_THRESHOLD FX(0.25)
 #define MELEE_SWING_STAMINA FxI(5) // every swing tires the hero; heavy weapons cost more
+#define TOOL_CHOP_STAMINA FxI(8)   // a tree's three axe swings
+#define TOOL_MINE_STAMINA FxI(6)
+#define TOOL_TILL_STAMINA FxI(4)
+#define TOOL_CAST_STAMINA FxI(2)
 #define MELEE_DELAY_MS        210 // least time between sword swings
 #define SPELL_COOLDOWN_MS     1500
 #define BACKSTEP_COOLDOWN_MS  2000
@@ -250,6 +254,9 @@ int DeckCount(void);
 void GainCard(int id);
 void FillEmptyDeck(void);
 int MountainIsPeak(int cell);
+int IsCliffTile(int c, int r);
+int TryClimbCliff(void);
+int ToolTire(fx cost);
 COLORREF HeroEyeColor(void);
 COLORREF HeroHairColor(void);
 extern ClassType selected_class;

@@ -66,6 +66,7 @@ int TryTillGround(int x, int y) {
     }
     if (!near_home) return 0;
     for (int i = 0; i < MAX_FARM_PLOTS; i++) if (!farm_plots[i].active) {
+        if (!ToolTire(TOOL_TILL_STAMINA)) return 1;
         farm_plots[i] = (FarmPlot){ 1, current_screen_index, 0, 0, (int8_t)x, (int8_t)y, { 0, 0 } };
         strcpy(arpg_action_log, "FARM: Tilled the soil. Press X with Seeds to plant.");
         return 1;

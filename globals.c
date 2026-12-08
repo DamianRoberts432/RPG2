@@ -257,7 +257,10 @@ MerchantItem merchant_catalog[MERCH_CAPACITY] = {
     { "Stack of Books",  "Material", 0,  20, 1, 1, RARITY_COMMON, 0 },
     { "Snow Globe",      "Material", 0,  35, 1, 1, RARITY_COMMON, 0 },
     { "Jack-o-Lantern",  "Material", 0,  15, 1, 1, RARITY_COMMON, 0 },
-    { "Candle",          "Material", 0,   6, 1, 1, RARITY_COMMON, 0 }
+    { "Candle",          "Material", 0,   6, 1, 1, RARITY_COMMON, 0 },
+    // Climbing gear: both together climb the cliffs round the mountains (see TryClimbCliff).
+    { "Rope",            "Tool",     0,  30, 1, 1, RARITY_COMMON, 0 },
+    { "Grappling Hook",  "Tool",     0, 120, 1, 1, RARITY_COMMON, 0 }
     // Legendary items are never sold; they only drop from bosses (see HandleEnemyDamage).
 };
 const char *villager_greetings[] = {

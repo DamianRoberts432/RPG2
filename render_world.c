@@ -1259,14 +1259,19 @@ fx DoorwayCamera(void) {
     fx target = FxI(0);
     if (!AfkViewActive() && !is_menu_open && inside_home < 0 && !in_cave) {
         fx d = OverheadDistance(player_x, player_y);
+        if (torch_gate_x >= 0) { // a cave mouth looms the same way
+            fx dc = FxLen(player_x - (FxI(torch_gate_x) + FX(0.5)), player_y - (FxI(torch_gate_y) + FX(0.5)));
+            if (dc < d) d = dc;
+        }
         if (d < FX(2.0)) target = FxI(1) - FxDiv(d, FX(2.0));
     }
-    amt += FxMul(target - amt, FX(0.06));
+    amt += FxMul(target - amt, target > amt ? FX(0.06) : FX(0.35)); // ease in going under, snap back once through
     if (amt < FX(0.002)) { amt = FxI(0); return FxI(0); }
     fx s = FxMul(FxMul(amt, amt), FxI(3) - 2 * amt);
-    cam_x += FxTrunc(FxMul(FxMul((facing_x - facing_y) * (TILE_WIDTH / 2), FX(0.6)), s));
-    cam_y += FxTrunc(FxMul(FxMul((facing_x + facing_y) * (TILE_HEIGHT / 2), FX(0.6)), s));
-    return FxMul(FX(0.3), s);
+    // the view slides back behind the hero, so the gate towers over him as he walks under it
+    cam_x -= FxTrunc(FxMul(FxMul((facing_x - facing_y) * (TILE_WIDTH / 2), FX(0.8)), s));
+    cam_y -= FxTrunc(FxMul(FxMul((facing_x + facing_y) * (TILE_HEIGHT / 2), FX(0.8)), s));
+    return FxMul(FX(0.2), s);
 }
 
 // A soft see-through shadow pool: dark in the middle, fading out to the edge.
