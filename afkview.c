@@ -1600,6 +1600,9 @@ void DrawTalkView(HDC hdc) {
     fx back = (npc == talk_kid ? FX(0.55) : FX(0.7)) + push; // head and shoulders
     focal = FxDiv(FxI(WINDOW_WIDTH / 2), FxTan(FP_FOV / 2));
     GatherThings();
+    int in_shot = 0; // AddThing drops anything within half a tile of the hero, so a speaker standing that close is put back
+    for (int i = 0; i < thing_count; i++) if (things[i].kind == FP_NPC && things[i].seed >> 4 == npc) in_shot = 1;
+    if (!in_shot && thing_count < FP_MAX_THINGS) things[thing_count++] = (FpThing){ n->x, n->y, FX(0.0), FX(0.0), FP_NPC, npc * 16 + (n->type & 15) };
     if (king && thing_count < FP_MAX_THINGS) things[thing_count++] = (FpThing){ (player_x), (player_y), FX(0.0), FX(0.0), FP_NPC, (30 << 4) | 15 }; // the hero is in shot
     if (!king) // close on the speaker's head and shoulders, left of the dialogue box
         TalkFrame(n->x + FxMul(ux, back), n->y + FxMul(uy, back), head - FX(0.03), n->x, n->y, head, WINDOW_WIDTH * 30 / 100, WINDOW_HEIGHT * 36 / 100);
