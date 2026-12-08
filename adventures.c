@@ -100,7 +100,7 @@ static void ProgressText(int q, const AdvStep *st, char *out, size_t n) {
     else out[0] = 0;
 }
 int AdvReward(int q) { return (40 + 25 * StepTotal(q)) * (1 + 2 * AdvRarity(q)) * (10 + AdvLevel(q)) / 10 * (2 + Variant(q)) / 2; }
-int AdvHereTown(void) { return (village_npc_count > 0 && !in_cave) ? current_screen_index : -1; }
+int AdvHereTown(void) { return (VillageNpcsHere() > 0 && !in_cave) ? current_screen_index : -1; }
 static int ScreenHasType(int type) { for (int i = 0; i < village_npc_count; i++) if (village_npcs[i].type == type) return 1; return 0; }
 // Towns without that kind of NPC let a villager or the merchant stand in.
 static int RoleMatches(char role, int npc_type) {
@@ -237,7 +237,7 @@ void AdvTick(void) {
     if (GetTickCount() - last < 1000) return;
     last = GetTickCount();
     int h, m; GetGameClock(&h, &m);
-    int night = h >= 21 || h < 5, outside = village_npc_count == 0 && !in_cave;
+    int night = h >= 21 || h < 5, outside = VillageNpcsHere() == 0 && !in_cave;
     for (int q = 0, n = AdvCount(); q < n; q++) {
         if (!AdvActive(q)) continue;
         AdvStep st; CurStep(q, &st);
