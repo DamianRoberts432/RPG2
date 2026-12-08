@@ -321,6 +321,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                 ApplyCameraZoom(memHDC, view_zoom);
                 DrawAfkView(memHDC);
                 DrawHomeInterior(memHDC);
+                DrawTalkView(memHDC);
                 DrawPeyoteMelt(memHDC);
                 pal_world = 0;
                 if (!is_menu_open) DrawPlayerStatusHUD(memHDC); // HP, MP and stamina stay on screen, AFK view included
