@@ -295,7 +295,7 @@ static int MountainTrail(int cell, int side) { // side bits: 1 north, 2 east, 4 
 
 int MountainIsPeak(int cell) { return ((unsigned int)cell * 3266489917u >> 15) % 3u == 0 && !MountainHasCave(cell); }
 
-#define TRAIL_K0 (MAP_SIZE / 2 - 3)
+#define TRAIL_K0 (MAP_SIZE / 2 - 14) // off-centre, clear of a river channel down the middle
 static void CliffEdge(int side, int trail, int road, int depth) {
     for (int k = 0; k < MAP_SIZE; k++) {
         if (trail && k >= TRAIL_K0 && k <= TRAIL_K0 + 5) continue;
