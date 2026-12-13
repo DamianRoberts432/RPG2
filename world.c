@@ -207,7 +207,8 @@ BiomeType PickBiomeForScreen(int gx, int gy) {
     fx lat = FxDiv(FxAbs(FxI(gy) + FX(0.5) - FxI(META_GRID_SIZE) / 2), FxI(META_GRID_SIZE) / 2); // 0 equator .. 1 pole
     if (b == BIOME_DESERT && lat > FX(0.5)) b = BIOME_PRAIRIE;
     if (b == BIOME_TUNDRA && lat < FX(0.55)) b = BIOME_FOREST;
-    if (lat > FX(0.8) && (b == BIOME_PRAIRIE || b == BIOME_FOREST) && rand() % 100 < 65) b = BIOME_TUNDRA;
+    if (lat > FX(0.86) && (b == BIOME_PRAIRIE || b == BIOME_FOREST || b == BIOME_GRASSLANDS || b == BIOME_SWAMP || b == BIOME_DESERT)) b = BIOME_TUNDRA; // polar snowfields
+    else if (lat > FX(0.8) && (b == BIOME_PRAIRIE || b == BIOME_FOREST) && rand() % 100 < 65) b = BIOME_TUNDRA;
     // Deserts sit in the middle band, mostly toward the far east and far west.
     fx lon = FxDiv(FxAbs(FxI(gx) + FX(0.5) - FxI(META_GRID_SIZE) / 2), FxI(META_GRID_SIZE) / 2); // 0 centre .. 1 east/west edge
     if (b == BIOME_DESERT && lon < FX(0.4) && rand() % 100 < 70) b = BIOME_PRAIRIE;
@@ -505,9 +506,13 @@ void GenerateProceduralScreen(int index) {
                 if (noise < 18) VISUAL_MAP[r][c] = 12;
                 else if (noise < 28) VISUAL_MAP[r][c] = 11;
             } else if (current_biome == BIOME_LAKE) {
+                // A rounded lake with a wobbly natural shore: two sine lobes on its radius, turned per screen.
+                int dx = c - (16 + MAP_MID), dy = r - (16 + MAP_MID);
+                fx ang = FxAtan2(FxI(dy), FxI(dx)), ph = FxI(index % 7), d = FxSqrt(FxI(dx * dx + dy * dy));
+                fx rad = FX(5.5) + FxMul(FX(1.4), FxSin(3 * ang + ph)) + FxMul(FX(0.7), FxSin(5 * ang + 2 * ph));
                 if (r == 0 || r == MAP_SIZE - 1 || c == 0 || c == MAP_SIZE - 1) VISUAL_MAP[r][c] = 0; // visible shore ring
-                else if (r > 10 + MAP_MID && r < 22 + MAP_MID && c > 10 + MAP_MID && c < 22 + MAP_MID) VISUAL_MAP[r][c] = 12;
-                else if (noise < (r > 7 + MAP_MID && r < 25 + MAP_MID && c > 7 + MAP_MID && c < 25 + MAP_MID ? 30 : 10)) VISUAL_MAP[r][c] = 11; // trees crowd the shore
+                else if (d < rad) VISUAL_MAP[r][c] = 12;
+                else if (noise < (d < rad + FX(4.0) ? 30 : 10)) VISUAL_MAP[r][c] = 11; // trees crowd the shore
             } else if (current_biome == BIOME_RIVER) {
                 int band = (MAP_SIZE / 2) + FxTrunc(FxSinTurn(FxTurn64((int64_t)index * FX_ONE + FxBits(FxI(r) * 3 / 10))) * 3);
                 if (c >= band - 2 && c <= band + 2) VISUAL_MAP[r][c] = 12;
@@ -537,6 +542,21 @@ void GenerateProceduralScreen(int index) {
                 if (r > 13 + MAP_MID && r < 19 + MAP_MID && c > 13 + MAP_MID && c < 19 + MAP_MID) VISUAL_MAP[r][c] = (noise < 50) ? 4 : 11;
             } else if (current_biome == BIOME_CASTLE) {
                 if ((r == 8 + MAP_MID || r == 24 + MAP_MID) && c >= MAP_MID - 4 && c < MAP_SIZE - MAP_MID + 4) VISUAL_MAP[r][c] = 1;
+            }
+        }
+    }
+    // Sand thins out into the grass beside a desert instead of stopping dead at the screen edge.
+    if (current_biome != BIOME_DESERT && current_biome != BIOME_OASIS && current_biome != BIOME_CAVE) {
+        static const int sdc[4] = { 0, 1, 0, -1 }, sdr[4] = { -1, 0, 1, 0 };
+        for (int s = 0; s < 4; s++) {
+            int nx = grid_c + sdc[s], ny = grid_r + sdr[s];
+            if (nx < 0 || ny < 0 || nx >= META_GRID_SIZE || ny >= META_GRID_SIZE) continue;
+            int nb = WorldBiomeAt(nx, ny);
+            if (nb != BIOME_DESERT && nb != BIOME_OASIS) continue;
+            for (int k = 0; k < MAP_SIZE; k++) for (int d = 0; d < 7; d++) {
+                int tc = s == 1 ? MAP_SIZE - 1 - d : s == 3 ? d : k, tr = s == 0 ? d : s == 2 ? MAP_SIZE - 1 - d : k;
+                unsigned h = ((unsigned)(index * 4096 + tr * MAP_SIZE + tc) * 2654435761u) >> 24;
+                if (VISUAL_MAP[tr][tc] == 0 && (int)(h % 8u) < 7 - d) VISUAL_MAP[tr][tc] = 10;
             }
         }
     }
