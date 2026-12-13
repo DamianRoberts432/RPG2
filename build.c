@@ -47,12 +47,16 @@ static int Pct(const RepairSite *r, int kind) {
 int BuildRepairPct(int x, int y, int kind) { return in_cave ? 0 : Pct(FindRepair(current_screen_index, x, y, kind), kind); }
 
 // A free slot, else the least-finished repair; finished buildings are never dropped.
-static RepairSite *NewRepair(int x, int y, int kind) {
+static int PickRepairSlot(void) {
     int best = -1, best_pct = 100;
     for (int i = 0; i < MAX_REPAIRS && best_pct >= 0; i++) {
         int p = repairs[i].kind ? Pct(&repairs[i], repairs[i].kind - 1) : -1;
         if (p < best_pct) { best = i; best_pct = p; }
     }
+    return best;
+}
+static RepairSite *NewRepair(int x, int y, int kind) {
+    int best = PickRepairSlot();
     if (best < 0) return NULL;
     RepairSite *r = &repairs[best];
     memset(r, 0, sizeof(*r));
@@ -146,8 +150,9 @@ static int FeedRepair(const BuildAim *a) {
         snprintf(arpg_action_log, sizeof(arpg_action_log), "BUILD: The %s still needs %d Wood and %d Stone. Gather some and come back.", what, w_left, s_left);
         return 1;
     }
+    if (!s && PickRepairSlot() < 0) { strcpy(arpg_action_log, "BUILD: Too many buildings on the go. Finish one first."); return 1; }
     if (!ToolTire(TOOL_BUILD_STAMINA)) return 1;
-    if (!s && !(s = NewRepair(a->c, a->r, a->prop))) { strcpy(arpg_action_log, "BUILD: Too many buildings on the go. Finish one first."); return 1; }
+    if (!s) s = NewRepair(a->c, a->r, a->prop);
     if (w > 0) { ConsumeMaterialFromInventory("Wood", w); s->wood = (uint8_t)(s->wood + w); } else w = 0;
     if (st > 0) { ConsumeMaterialFromInventory("Stone", st); s->stone = (uint8_t)(s->stone + st); } else st = 0;
     RecalculateCarriedWeight();
