@@ -127,7 +127,7 @@ static void GatherThings(void) {
             AddThing((village_lights[i].x), (village_lights[i].y), FX(0.0), FP_LIGHT, i * 2 + (village_lights[i].torch != 0));
         if (current_biome == BIOME_CASTLE) AddThing((merchant_x), (merchant_y), FX(0.0), FP_TENT, 0);
         int kind, face, row, c0, c1;
-        for (int i = 0; WorldPropInfo(i, &qx, &qy, &kind); i++) AddThing(qx, qy, FX(0.0), FP_PROP, kind);
+        for (int i = 0; WorldPropInfo(i, &qx, &qy, &kind); i++) AddThing(qx, qy, FX(0.0), FP_PROP, kind | WorldPropStage(i) << 4);
         for (int i = 0; WorldBeastInfo(i, &qx, &qy, &kind, &face); i++) AddThing(qx, qy, FX(0.0), FP_BEAST, kind * 2 + (face > 0) + i * 8);
         for (int i = 0; WorldBridgeInfo(i, &row, &c0, &c1); i++)
             for (int c = c0 - 1; c <= c1 + 1; c++) AddThing(FxI(c) + FX(0.5), FxI(row) + FX(0.5), FX(0.0), FP_BRIDGE, c == c0 - 1 || c == c1 + 1);
@@ -1123,13 +1123,60 @@ static void DetailMesh(const FpThing *t) {
         Prism(x, y, FX(0.0), FX(1.25), FX(0.85), FX(0.0), 4, FX(0.785), RGB(220, 50, 40));
         face_bias = FX(0.02); Prism(x, y, FX(0.0), FX(0.04), FX(0.87), FX(0.87), 4, FX(0.785), RGB(235, 195, 60)); face_bias = FX(0.0);
     } else if (t->kind == FP_PROP) {
-        if (t->seed == PROP_WELL) { // stone ring, no roof, one post standing and one leaning
+        int pk = t->seed & 15, stage = t->seed >> 4;
+        if (pk == PROP_WELL && stage >= 2) { // rebuilt: both posts up, crossbar and bucket; a roof once finished
+            COLORREF wood = RGB(100, 70, 42);
+            Prism(x, y, FX(0.0), FX(0.32), FX(0.36), FX(0.34), 8, FX(0.2), RGB(125, 125, 120));
+            face_bias = FX(0.01); Prism(x, y, FX(0.3), FX(0.33), FX(0.25), FX(0.25), 8, FX(0.2), RGB(40, 70, 95)); face_bias = FX(0.0);
+            OBox(x, y, -FX(0.32), FX(0.0), FX(0.3), FX(0.95), FX(0.035), FX(0.035), wood);
+            OBox(x, y, FX(0.32), FX(0.0), FX(0.3), FX(0.95), FX(0.035), FX(0.035), wood);
+            Bone(x, y, -FX(0.36), FX(0.0), FX(0.9), FX(0.36), FX(0.0), FX(0.9), FX(0.03), FX(0.03), wood);
+            OBox(x, y, FX(0.0), FX(0.0), FX(0.5), FX(0.64), FX(0.07), FX(0.07), RGB(120, 84, 50));
+            if (stage >= 3) {
+                fx c[3] = { x, y, FX(0.6) };
+                fx ra[4][3] = { { x - FX(0.46), y - FX(0.34), FX(0.92) }, { x + FX(0.46), y - FX(0.34), FX(0.92) }, { x + FX(0.46), y, FX(1.18) }, { x - FX(0.46), y, FX(1.18) } };
+                fx rb[4][3] = { { x - FX(0.46), y + FX(0.34), FX(0.92) }, { x + FX(0.46), y + FX(0.34), FX(0.92) }, { x + FX(0.46), y, FX(1.18) }, { x - FX(0.46), y, FX(1.18) } };
+                AddFace(ra, 4, RGB(110, 84, 62), c, 0); AddFace(rb, 4, RGB(128, 98, 72), c, 0);
+            }
+        } else if (pk == PROP_SHACK && stage >= 2) { // rebuilt: whole walls and roof; door hung and window lit once finished
+            COLORREF logl = RGB(134, 100, 64), logd = RGB(104, 76, 48), roof = RGB(118, 98, 80), stone = RGB(128, 124, 118);
+            fx wh = FX(0.86), rz = FX(1.42), r = FX(0.075), c[3] = { x, y, FX(0.7) };
+            hcos = FX(1.0); hsin = FX(0.0);
+            OBox(x, y, FX(0.0), FX(0.0), FX(0.0), FX(0.06), FX(0.88), FX(0.72), stone);
+            for (int k = 0; k < 5; k++) {
+                fx z = FX(0.14) + k * FX(0.165);
+                COLORREF col = k & 1 ? logd : logl;
+                Bone(x, y, -FX(0.92), -FX(0.65), z, FX(0.92), -FX(0.65), z, r, r, col);
+                Bone(x, y, -FX(0.8), -FX(0.75), z, -FX(0.8), FX(0.75), z, r, r, col);
+                Bone(x, y, FX(0.8), -FX(0.75), z, FX(0.8), FX(0.75), z, r, r, col);
+                Bone(x, y, -FX(0.92), FX(0.65), z, -FX(0.18), FX(0.65), z, r, r, col);
+                Bone(x, y, FX(0.22), FX(0.65), z, FX(0.92), FX(0.65), z, r, r, col);
+            }
+            fx g[3][3] = { { x - FX(0.8), y - FX(0.65), wh }, { x - FX(0.8), y + FX(0.65), wh }, { x - FX(0.8), y, rz } };
+            fx g2[3][3] = { { x + FX(0.8), y - FX(0.65), wh }, { x + FX(0.8), y + FX(0.65), wh }, { x + FX(0.8), y, rz } };
+            AddFace(g, 3, logl, c, 0); AddFace(g2, 3, logl, c, 0);
+            fx r1[4][3] = { { x - FX(0.98), y + FX(0.8), wh - FX(0.06) }, { x + FX(0.98), y + FX(0.8), wh - FX(0.06) }, { x + FX(0.98), y, rz }, { x - FX(0.98), y, rz } };
+            fx r2[4][3] = { { x - FX(0.98), y - FX(0.8), wh - FX(0.06) }, { x + FX(0.98), y - FX(0.8), wh - FX(0.06) }, { x + FX(0.98), y, rz }, { x - FX(0.98), y, rz } };
+            AddFace(r1, 4, roof, c, 0); AddFace(r2, 4, roof, c, 0);
+            Bone(x, y, -FX(0.98), FX(0.0), rz, FX(0.98), FX(0.0), rz, FX(0.05), FX(0.05), logd);
+            OBox(x, y, -FX(0.92), FX(0.3), FX(0.0), FX(1.62), FX(0.09), FX(0.12), stone);
+            OBox(x, y, -FX(0.92), FX(0.3), FX(1.62), FX(1.68), FX(0.11), FX(0.14), RGB(100, 96, 90));
+            face_bias = FX(0.02);
+            fx door[4][3] = { { x - FX(0.16), y + FX(0.66), FX(0.06) }, { x + FX(0.2), y + FX(0.66), FX(0.06) }, { x + FX(0.2), y + FX(0.66), FX(0.7) }, { x - FX(0.16), y + FX(0.66), FX(0.7) } };
+            AddFace(door, 4, stage >= 3 ? RGB(118, 82, 48) : RGB(30, 24, 18), c, 0);
+            if (stage >= 3) {
+                fx win[4][3] = { { x + FX(0.42), y + FX(0.66), FX(0.36) }, { x + FX(0.72), y + FX(0.66), FX(0.36) }, { x + FX(0.72), y + FX(0.66), FX(0.6) }, { x + FX(0.42), y + FX(0.66), FX(0.6) } };
+                AddFace(win, 4, RGB(240, 196, 110), c, 0);
+            }
+            face_bias = FX(0.0);
+            if (stage < 3) OBox(x, y, FX(1.05), FX(0.6), FX(0.0), FX(0.12), FX(0.4), FX(0.12), RGB(170, 128, 80)); // fresh logs
+        } else if (pk == PROP_WELL) { // stone ring, no roof, one post standing and one leaning
             Prism(x, y, FX(0.0), FX(0.32), FX(0.36), FX(0.34), 8, FX(0.2), RGB(125, 125, 120));
             face_bias = FX(0.01); Prism(x, y, FX(0.3), FX(0.33), FX(0.25), FX(0.25), 8, FX(0.2), RGB(25, 35, 45)); face_bias = FX(0.0);
             OBox(x, y, -FX(0.32), FX(0.0), FX(0.3), FX(0.95), FX(0.035), FX(0.035), RGB(100, 70, 42));
             OBox(x, y, FX(0.45), FX(0.1), FX(0.0), FX(0.06), FX(0.25), FX(0.035), RGB(100, 70, 42));
             OBox(x, y, FX(0.2), FX(0.45), FX(0.0), FX(0.1), FX(0.08), FX(0.08), RGB(130, 130, 125));
-        } else if (t->seed == PROP_SHACK) { // log cabin ruin: gable and chimney standing, far roof caved in
+        } else if (pk == PROP_SHACK) { // log cabin ruin: gable and chimney standing, far roof caved in
             COLORREF logl = RGB(134, 100, 64), logd = RGB(104, 76, 48), roof = RGB(118, 98, 80), stone = RGB(128, 124, 118);
             fx wh = FX(0.86), rz = FX(1.42), r = FX(0.075), c[3] = { x, y, FX(0.7) };
             hcos = FX(1.0); hsin = FX(0.0);
@@ -1162,6 +1209,7 @@ static void DetailMesh(const FpThing *t) {
             face_bias = FX(0.0);
             OBox(x, y, FX(1.05), FX(0.75), FX(0.0), FX(0.06), FX(0.42), FX(0.1), logl); // loose logs in the grass
             OBox(x, y, -FX(0.4), FX(1.0), FX(0.0), FX(0.05), FX(0.35), FX(0.06), logd);
+            if (stage) OBox(x, y, FX(1.05), FX(0.3), FX(0.0), FX(0.12), FX(0.4), FX(0.12), RGB(170, 128, 80)); // fresh logs for the repair
         } else { // wrecked cart: tipped bed, one wheel on, one in the grass, a crate
             COLORREF wood = RGB(135, 95, 55), dark = RGB(85, 58, 35);
             OBox(x, y, FX(0.0), FX(0.0), FX(0.15), FX(0.3), FX(0.45), FX(0.28), wood);

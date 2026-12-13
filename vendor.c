@@ -36,6 +36,11 @@ void HandleVendorBuy(void) {
         strcpy(arpg_action_log, "MARKET: Out of stock or not enough gold."); return;
     }
 
+    char why[96];
+    if (TownShortOf(offer, why, sizeof(why))) {
+        snprintf(arpg_action_log, sizeof(arpg_action_log), "MARKET: Not for sale - %s. Bring some instead.", why);
+        return;
+    }
     int added = 0;
     if (offer->loot_id > 0) {
         added = AddLootToInventory(offer->loot_id, 1);
@@ -102,4 +107,8 @@ void HandleVendorSell(void) {
     player_item_count--;
     if (selected_inv_index >= player_item_count && player_item_count > 0) selected_inv_index = player_item_count - 1;
     RecalculateCarriedWeight();
+}
+
+int TownShortOf(const MerchantItem *o, char *why, size_t n) {
+    return StoryTownShortOf(o->name, o->slot, why, n) || VillageShortOf(o->name, why, n);
 }

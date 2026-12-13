@@ -1,6 +1,6 @@
 // The player's own house. Buy House Supplies from the merchant (or earn them
-// with a wood or stone job), press X on open ground to mark the plot, X again
-// to cycle the front design, then walk away and the merchant's builders
+// with a wood or stone job), then in build mode with the Hammer press X to mark
+// the plot (see build.c), X again to cycle the front design, then walk away and the merchant's builders
 // finish it. It is home slot 4 for VillageHomeCentre: solid, walk-in,
 // furnished with what you buy, and marked on the world map.
 #include "game.h"
@@ -65,7 +65,7 @@ void UpdatePlayerHome(void) {
     if (player_home[0] != 1) return;
     if (current_screen_index != player_home[1] || in_cave) {
         player_home[0] = 0;
-        strcpy(arpg_action_log, "HOME: You left the plot, so the plan is off. X on open ground to start again.");
+        strcpy(arpg_action_log, "HOME: You left the plot, so the plan is off. Build mode with the Hammer starts it again.");
         return;
     }
     fx dx = player_x + HOME_FEET_OFFSET - FxI(player_home[2]) / 100, dy = player_y + HOME_FEET_OFFSET - FxI(player_home[3]) / 100;

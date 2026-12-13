@@ -320,3 +320,16 @@ void DrawVillageGrowth(HDC hdc) {
     }
     SelectObject(hdc, old_pen);
 }
+
+// A growing village keeps every good its foreman still needs for the next stage.
+int VillageShortOf(const char *item, char *why, size_t n) {
+    int i = HereIndex();
+    if (i < 0 || vg[i].stage < 3 || vg[i].stage >= TOP_STAGE || vg[i].raid) return 0;
+    for (int k = 0; k < 4; k++) if (!strcmp(item, goods[k])) {
+        char nm[32];
+        VillageNameAt(vg[i].gx, vg[i].gy, nm, sizeof(nm));
+        snprintf(why, n, "%s needs every %s to grow into a %s", nm, goods[k], stage_names[vg[i].stage + 1]);
+        return 1;
+    }
+    return 0;
+}

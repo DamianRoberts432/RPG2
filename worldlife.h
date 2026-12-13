@@ -14,6 +14,8 @@ void DrawOverpasses(HDC hdc);
 fx OverheadDistance(fx x, fx y);
 // AFK view: i-th prop / beast. kind: PROP_* or BEAST_*; face: +1 / -1 along x.
 int WorldPropInfo(int i, fx *x, fx *y, int *kind);
+int WorldPropTile(int i, int *x, int *y, int *kind);
+int WorldPropStage(int i); // repair stage 0..3 of a ruin
 int WorldBeastInfo(int i, fx *x, fx *y, int *kind, int *face);
 int WorldBridgeInfo(int i, int *row, int *c0, int *c1);
 enum { PROP_WELL, PROP_SHACK, PROP_CART };

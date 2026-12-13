@@ -402,9 +402,8 @@ void DrawHeroAsset(HDC hdc) {
     if (hero_hop_frame > 0) sy -= FxTrunc(HeroHopHeight()); // hop arc (double jump climbs higher)
     int afloat = HeroAfloat(), mounted = HeroMounted();
     if (afloat) DrawHeroBoat(hdc, sx, sy + 14); // the hull sits under the hero's feet
-    // A Wood Cart in use (hauling wood or stone) rolls one tile behind the hero.
-    int cart = !afloat && !mounted && !in_cave && inside_home < 0 && HasInventoryItem("Wood Cart") &&
-               (GetMaterialCount("Wood") > 0 || GetMaterialCount("Stone") > 0);
+    // A deployed (equipped) Wood Cart rolls one tile behind the hero.
+    int cart = !afloat && !mounted && !in_cave && inside_home < 0 && CartDeployed();
     int cx = sx - FxTrunc((facing_x - facing_y) * 30), cy = sy + 14 - FxTrunc((facing_x + facing_y) * 15);
     if (cart && cy <= sy + 14) DrawHeroCart(hdc, cx, cy, sx, sy + 10);
     if (mounted) { DrawHeroHorse(hdc, sx, sy); sy -= 24; } // in the saddle

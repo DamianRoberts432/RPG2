@@ -319,7 +319,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                 DrawCampfires(memHDC); DrawVillageLights(memHDC); DrawChests(memHDC); DrawCacheDiggers(memHDC); DrawBarrels(memHDC); DrawBedroll(memHDC); DrawGroundLoot(memHDC); DrawDroppedItems(memHDC); DrawDebrisTwigs(memHDC); DrawSummonedZombie(memHDC);
                 DrawFlyingArrow(memHDC); DrawFlyingSpear(memHDC); DrawFlyingSpell(memHDC); DrawClassAbilityFX(memHDC); DrawButterflies(memHDC); DrawBloodMistFX(memHDC);
                 DrawEnvironmentalCritters(memHDC); DrawWildlife(memHDC); DrawFamiliar(memHDC); DrawFishing(memHDC); DrawMerchantStoreFront(memHDC); DrawVillage(memHDC); DrawOverpasses(memHDC); DrawNightDarkness(memHDC); DrawNightEyes(memHDC);
-                DrawLockOnMarker(memHDC); DrawWeatherEffects(memHDC); DrawSolitaireSunMoonBeam(memHDC);
+                DrawLockOnMarker(memHDC); DrawBuildGhost(memHDC); DrawWeatherEffects(memHDC); DrawSolitaireSunMoonBeam(memHDC);
                 ApplyCameraZoom(memHDC, view_zoom);
                 DrawAfkView(memHDC);
                 DrawHomeInterior(memHDC);
@@ -335,7 +335,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                 SetTextColor(memHDC, RGB(255, 255, 255)); SetBkMode(memHDC, TRANSPARENT);
                 MsgLogUpdate();
                 if (!AfkViewActive() && !is_menu_open) DrawMsgLog(memHDC, 20, HUD_LOG_Y);
-                if (!AfkViewActive() && !is_menu_open) DrawTownBanner(memHDC);
+                if (!AfkViewActive() && !is_menu_open) { DrawTownBanner(memHDC); DrawBuildBanner(memHDC); }
                 if (vendor_menu_open && IsNearMerchant()) {
                     DrawVendorShopOverlay(memHDC);
                 }

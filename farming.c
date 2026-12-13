@@ -57,7 +57,7 @@ int TryFarmPlot(int x, int y) {
 
 // X with a Hoe on bare ground tills a new plot.
 int TryTillGround(int x, int y) {
-    if (!HasInventoryItem("Hoe") || !FarmableBiome()) return 0;
+    if (!ToolEquipped("Hoe") || !FarmableBiome()) return 0;
     if (x < 1 || y < 1 || x >= MAP_SIZE - 1 || y >= MAP_SIZE - 1 || VISUAL_MAP[y][x] != 0) return 0;
     int near_home = 0; // only your homestead or villagers' farmland can be tilled
     for (int i = 0; i < 5 && !near_home; i++) {

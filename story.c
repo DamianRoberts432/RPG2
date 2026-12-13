@@ -414,3 +414,17 @@ void DrawIronVein(HDC hdc, int sx, int sy, int spread) {
     }
     SelectObject(hdc, ob); SelectObject(hdc, op); DeleteObject(rust); DeleteObject(edge);
 }
+
+// Elysium and the sister town keep what they are short of: their market won't sell it back.
+int StoryTownShortOf(const char *item, const char *slot, char *why, size_t n) {
+    int v[V_COUNT], k = -1, elysium = AtElysium();
+    if (!elysium && !AtSister()) return 0;
+    if (!strcmp(slot, "Food")) k = V_FOOD;
+    else if (!strcmp(item, "Wood")) k = V_WOOD;
+    else if (!strcmp(item, "Stone") || !strcmp(item, "Iron Ore")) k = V_STONE;
+    if (k < 0) return 0;
+    if (elysium) ElysiumVitals(v); else SisterVitals(v);
+    if (v[k] >= 100) return 0;
+    snprintf(why, n, "%s is short of %s itself (%d%%)", elysium ? "Elysium" : SisterName(), vital_names[k], v[k]);
+    return 1;
+}
