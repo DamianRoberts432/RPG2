@@ -141,8 +141,8 @@ int QuestUrgentFor(int i) {
     int type = village_npcs[i].type;
     if (t->fetch == Q_DELIVER) return recipients[village_quest[2] % RECIPIENT_COUNT].type == type;
     int ready = t->fetch == Q_GATHER ? GetMaterialCount(t->item) >= village_quest[2] : village_quest[3] >= village_quest[2];
-    if (!ready || type != 0) return 0;
-    for (int k = 0; k < i; k++) if (village_npcs[k].type == 0) return 0;
+    if (!ready || type != 0 || StoryNpc(i)) return 0; // story characters talk story, not pay
+    for (int k = 0; k < i; k++) if (village_npcs[k].type == 0 && !StoryNpc(k)) return 0;
     return 1;
 }
 
