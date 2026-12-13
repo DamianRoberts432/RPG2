@@ -188,7 +188,7 @@ int BuildModeInteract(void) {
         strcpy(arpg_action_log, a.action == BA_DIG ? "BUILD: Dug a stretch of dirt path. Walk it or the grass takes it back." : "BUILD: Filled the path back in with turf.");
         return 1;
     case BA_TILL:
-        if (!TryTillGround(a.c, a.r)) strcpy(arpg_action_log, "FARM: Only ground near your house or a village home can be tilled.");
+        if (!TryFarmPlot(a.c, a.r) && !TryTillGround(a.c, a.r)) strcpy(arpg_action_log, "FARM: Only ground near your house or a village home can be tilled.");
         return 1;
     }
     const char *t = HeldTool();
