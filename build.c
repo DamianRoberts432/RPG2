@@ -193,6 +193,7 @@ int BuildModeInteract(void) {
     }
     const char *t = HeldTool();
     if (t ? !strcmp(t, "Pickaxe") : ToolEquipped("Axe")) return 0; // mining and chopping work as usual
+    if (FindNearbyCampfire(FX(1.6)) >= 0 || IsNearBedroll()) return 0; // tend the fire or rest as usual
     snprintf(arpg_action_log, sizeof(arpg_action_log), "BUILD: %c%s.", toupper((unsigned char)a.text[0]), a.text + 1);
     return 1;
 }

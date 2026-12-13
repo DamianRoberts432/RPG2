@@ -84,6 +84,7 @@ void HandleContextInteract(void) {
         }
     }
     if (TryClimbCliff()) return;
+    if (BuildModeInteract()) return; // a repair target in build mode comes before the campfire
     // The bedroll sits one tile from its campfire, so X goes to whichever of
     // the two the hero is standing closer to.
     int fire = FindNearbyCampfire(FX(1.6));
@@ -95,7 +96,7 @@ void HandleContextInteract(void) {
             return;
         }
     }
-    if (BuildModeInteract() || HomeInteract()) return;
+    if (HomeInteract()) return;
     if (IsNearBedroll()) {
         sleep_fade_frame = 1;
         strcpy(arpg_action_log, "Rested and recovered! You feel the night air...");
