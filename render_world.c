@@ -1251,8 +1251,9 @@ void DrawCanopyShadows(HDC hdc) {
 }
 
 // Passing under something overhead (a village gate in its wall or a stone arch
-// bridge) the camera eases in a little and leans ahead along the hero's heading,
-// then glides back once they're through. House doors and cave mouths leave the
+// bridge) the camera eases in and swings round to just behind the hero, as if
+// walking in their party, then snaps back once they're through. The AFK and
+// 1st-person views are left alone. House doors and cave mouths leave the
 // camera alone. Shifts cam_x/cam_y; returns extra zoom.
 fx DoorwayCamera(void) {
     static fx amt = FxI(0);
@@ -1263,15 +1264,15 @@ fx DoorwayCamera(void) {
             fx dc = FxLen(player_x - (FxI(torch_gate_x) + FX(0.5)), player_y - (FxI(torch_gate_y) + FX(0.5)));
             if (dc < d) d = dc;
         }
-        if (d < FX(2.0)) target = FxI(1) - FxDiv(d, FX(2.0));
+        if (d < FX(2.6)) target = FxI(1) - FxDiv(d, FX(2.6));
     }
     amt += FxMul(target - amt, target > amt ? FX(0.06) : FX(0.35)); // ease in going under, snap back once through
     if (amt < FX(0.002)) { amt = FxI(0); return FxI(0); }
     fx s = FxMul(FxMul(amt, amt), FxI(3) - 2 * amt);
-    // the view slides back behind the hero, so the gate towers over him as he walks under it
-    cam_x -= FxTrunc(FxMul(FxMul((facing_x - facing_y) * (TILE_WIDTH / 2), FX(0.8)), s));
-    cam_y -= FxTrunc(FxMul(FxMul((facing_x + facing_y) * (TILE_HEIGHT / 2), FX(0.8)), s));
-    return FxMul(FX(0.2), s);
+    // the view comes right round behind the hero, so the gate towers over them as they walk under it
+    cam_x -= FxTrunc(FxMul(FxMul((facing_x - facing_y) * (TILE_WIDTH / 2), FX(1.7)), s));
+    cam_y -= FxTrunc(FxMul(FxMul((facing_x + facing_y) * (TILE_HEIGHT / 2), FX(1.7)), s));
+    return FxMul(FX(0.38), s);
 }
 
 // A soft see-through shadow pool: dark in the middle, fading out to the edge.

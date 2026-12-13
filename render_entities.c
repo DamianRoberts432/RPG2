@@ -1038,6 +1038,17 @@ static void DrawIsoHome(HDC hdc, fx cx, fx cy, int i) {
     PenLine(hdc, 2, roof_back, fr[3].x, fr[3].y, fr[2].x, fr[2].y);
 }
 
+// A bobbing gold "!" over someone with urgent news or a job to hand in.
+static void DrawUrgentMark(HDC hdc, int x, int y) {
+    int t = (int)(GetTickCount() / 70 % 16); y -= (t < 8 ? t : 16 - t) / 2;
+    HPEN ink = CreatePen(PS_SOLID, 1, RGB(40, 24, 8)); HBRUSH gold = CreateSolidBrush(RGB(255, 214, 60));
+    HGDIOBJ op = SelectObject(hdc, ink), ob = SelectObject(hdc, gold);
+    POINT bar[4] = { { x - 4, y - 18 }, { x + 4, y - 18 }, { x + 2, y - 6 }, { x - 2, y - 6 } };
+    Polygon(hdc, bar, 4);
+    Ellipse(hdc, x - 3, y - 4, x + 3, y + 2);
+    SelectObject(hdc, op); SelectObject(hdc, ob); DeleteObject(ink); DeleteObject(gold);
+}
+
 void DrawVillage(HDC hdc) {
     fx hcx, hcy;
     UpdatePlayerHome();
@@ -1082,7 +1093,9 @@ void DrawVillage(HDC hdc) {
             DrawNpcProp(hdc, sx, sy, i);
         }
         if (village_npcs[i].type == 6) DrawCrown(hdc, sx, sy - FxTrunc(19 * NPC_SCALE) - 2, 6);
-        if (IsNearPoint(village_npcs[i].x, village_npcs[i].y, FxI(2))) {
+        int near_talk = IsNearPoint(village_npcs[i].x, village_npcs[i].y, FxI(2));
+        if (!near_talk && (StoryNpcUrgent(i) || QuestUrgentFor(i))) DrawUrgentMark(hdc, sx, sy - FxTrunc(19 * NPC_SCALE) - 10);
+        if (near_talk) {
             int top = sy - FxTrunc(19 * NPC_SCALE) - 20;
             HBRUSH white = CreateSolidBrush(RGB(245, 240, 215)); HGDIOBJ old_b = SelectObject(hdc, white);
             HPEN edge = CreatePen(PS_SOLID, 1, RGB(60, 55, 45)); HGDIOBJ old_p = SelectObject(hdc, edge);

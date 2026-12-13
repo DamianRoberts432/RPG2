@@ -337,6 +337,7 @@ void DrawWildlife(HDC hdc) {
             Ell(hdc, x - 14, y - 20, x + 14, y - 7, hide);
             Ell(hdc, x - 8 * f - 4, y - 18, x - 8 * f + 4, y - 12, ink); Ell(hdc, x + 3 * f - 3, y - 15, x + 3 * f + 3, y - 9, ink);
             Ell(hdc, x + 13 * f - 5, y - 22, x + 13 * f + 5, y - 12, hide);           // head
+            Ell(hdc, x + 14 * f - 1, y - 20, x + 14 * f + 2, y - 17, ink);             // eye
             Ell(hdc, x + 16 * f - 3, y - 17, x + 16 * f + 3, y - 12, RGB(220, 160, 150)); // muzzle
             Line(hdc, x + 11 * f, y - 22, x + 9 * f, y - 26, RGB(220, 210, 180), 1); Line(hdc, x + 15 * f, y - 22, x + 17 * f, y - 26, RGB(220, 210, 180), 1);
             Line(hdc, x - 14 * f, y - 16, x - 16 * f, y - 8, ink, 1); // tail
@@ -350,6 +351,7 @@ void DrawWildlife(HDC hdc) {
             Poly(hdc, neck, 4, hide);
             POINT head[4] = { { x + 13 * f, y - 38 }, { x + 26 * f, y - 30 }, { x + 24 * f, y - 26 }, { x + 15 * f, y - 31 } };
             Poly(hdc, head, 4, hide);
+            Ell(hdc, x + 18 * f - 1, y - 34, x + 18 * f + 2, y - 31, mane); // eye
             Line(hdc, x + 9 * f, y - 24, x + 14 * f, y - 37, mane, 2);  // mane
             Line(hdc, x - 15 * f, y - 22, x - 19 * f, y - 10, mane, 3); // tail
         } else {
@@ -359,6 +361,7 @@ void DrawWildlife(HDC hdc) {
             Ell(hdc, x - 11, y - 15, x + 11, y - 6, fur);
             POINT head[3] = { { x + 8 * f, y - 18 }, { x + 20 * f, y - 12 }, { x + 9 * f, y - 9 } };
             Poly(hdc, head, 3, fur);
+            Ell(hdc, x + 12 * f - 1, y - 16, x + 12 * f + 2, y - 13, RGB(230, 180, 40)); // eye
             POINT ear[3] = { { x + 9 * f, y - 17 }, { x + 10 * f, y - 23 }, { x + 13 * f, y - 16 } };
             Poly(hdc, ear, 3, dark);
             Line(hdc, x - 10 * f, y - 12, x - 19 * f, y - 7, fur, 3); // tail held low
