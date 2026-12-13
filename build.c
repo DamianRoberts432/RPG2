@@ -146,8 +146,8 @@ static int FeedRepair(const BuildAim *a) {
         snprintf(arpg_action_log, sizeof(arpg_action_log), "BUILD: The %s still needs %d Wood and %d Stone. Gather some and come back.", what, w_left, s_left);
         return 1;
     }
-    if (!s && !(s = NewRepair(a->c, a->r, a->prop))) { strcpy(arpg_action_log, "BUILD: Too many buildings on the go. Finish one first."); return 1; }
     if (!ToolTire(TOOL_BUILD_STAMINA)) return 1;
+    if (!s && !(s = NewRepair(a->c, a->r, a->prop))) { strcpy(arpg_action_log, "BUILD: Too many buildings on the go. Finish one first."); return 1; }
     if (w > 0) { ConsumeMaterialFromInventory("Wood", w); s->wood = (uint8_t)(s->wood + w); } else w = 0;
     if (st > 0) { ConsumeMaterialFromInventory("Stone", st); s->stone = (uint8_t)(s->stone + st); } else st = 0;
     RecalculateCarriedWeight();
