@@ -214,8 +214,10 @@ int QuickWheelUpdate(WORD buttons) {
     static const WORD dirs[4] = { XINPUT_GAMEPAD_DPAD_UP, XINPUT_GAMEPAD_DPAD_RIGHT, XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT };
     int idx[4], n = WheelItems(idx);
     for (int k = 0; k < 4; k++) if ((pressed & dirs[k]) && k < n) { selected_inv_index = idx[k]; ConsumeSelectedFood(); }
+    if (pressed & XINPUT_GAMEPAD_A) ToggleBuildMode();
     return 1;
 }
+int QuickWheelOpen(void) { return wheel_open; }
 void DrawQuickWheel(HDC hdc) {
     if (!wheel_open) return;
     int idx[4], n = WheelItems(idx), cx = WINDOW_WIDTH / 2, cy = WINDOW_HEIGHT / 2 - 10;
@@ -233,4 +235,7 @@ void DrawQuickWheel(HDC hdc) {
         DrawText(hdc, line, -1, &t1, DT_CENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         SetTextColor(hdc, RGB(150, 190, 230)); DrawText(hdc, key[k], -1, &t2, DT_CENTER | DT_SINGLELINE);
     }
+    RECT mid = { cx - 60, cy - 10, cx + 60, cy + 10 };
+    SetTextColor(hdc, build_mode ? RGB(150, 240, 160) : RGB(200, 200, 210));
+    DrawText(hdc, build_mode ? "A: leave build mode" : "A: build mode", -1, &mid, DT_CENTER | DT_SINGLELINE);
 }

@@ -49,6 +49,22 @@ int FootpathAt(int x, int y) {
     return 0;
 }
 
+// The shovel digs a fully worn path (it fades like any other if nobody walks it) or fills one in.
+void SetFootpath(int x, int y, int on) {
+    if (x < 0 || y < 0 || x >= MAP_SIZE || y >= MAP_SIZE) return;
+    int slot = -1;
+    for (int i = 0; i < MAX_WORN_TILES; i++) {
+        WornTile *w = &worn_tiles[i];
+        if (w->active && w->screen_id == current_screen_index && w->x == x && w->y == y) {
+            if (on) w->wear = WEAR_MAX; else w->active = 0;
+            return;
+        }
+        if (slot < 0 || (!w->active && worn_tiles[slot].active) ||
+            (w->active && worn_tiles[slot].active && w->wear < worn_tiles[slot].wear)) slot = i;
+    }
+    if (on) worn_tiles[slot] = (WornTile){ current_screen_index, (uint8_t)x, (uint8_t)y, WEAR_MAX, 1 };
+}
+
 void DrawFootpaths(HDC hdc) {
     DrawHighway(hdc);
     fx a = FxAbs(FxSin(day_night_cycle_accumulator));

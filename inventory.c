@@ -60,17 +60,22 @@ void ToggleEquipSelectedItem(void) {
     if (item->is_equipped) {
         item->is_equipped = 0;
         SyncActiveWeapon();
-        sprintf(arpg_action_log, "INVENTORY: Unequipped %s", item->name);
+        if (!strcmp(item->name, "Wood Cart")) strcpy(arpg_action_log, "INVENTORY: Wood Cart packed away.");
+        else sprintf(arpg_action_log, "INVENTORY: Unequipped %s", item->name);
     } else {
-        int item_is_bow = IsBowItem(item);
+        int item_is_bow = IsBowItem(item), tool = strcmp(item->slot, "Tool") == 0, work = IsWorkTool(item->name);
         for (int i = 0; i < player_item_count; i++) {
-            if (strcmp(player_inventory[i].slot, item->slot) == 0 && IsBowItem(&player_inventory[i]) == item_is_bow) {
-                player_inventory[i].is_equipped = 0;
-            }
+            InventoryItem *o = &player_inventory[i];
+            if (strcmp(o->slot, item->slot) != 0) continue;
+            if (tool ? work && IsWorkTool(o->name) : IsBowItem(o) == item_is_bow) o->is_equipped = 0;
         }
         item->is_equipped = 1;
         SyncActiveWeapon();
-        if (item_is_bow) sprintf(arpg_action_log, "INVENTORY: Equipped %s as secondary (RT / F to shoot)", item->name);
+        if (!strcmp(item->name, "Wood Cart"))
+            strcpy(arpg_action_log, "INVENTORY: Wood Cart deployed. It rolls behind you until you unequip it here.");
+        else if (work)
+            sprintf(arpg_action_log, "INVENTORY: Equipped %s. X uses it on what you face.", item->name);
+        else if (item_is_bow) sprintf(arpg_action_log, "INVENTORY: Equipped %s as secondary (RT / F to shoot)", item->name);
         else sprintf(arpg_action_log, "INVENTORY: Equipped %s", item->name);
     }
     RecalculateCarriedWeight();
@@ -81,7 +86,8 @@ void ToggleEquipSelectedItem(void) {
 //   Weapon/Armor/Shield -> equip/unequip
 //   Matches              -> ignite a campfire (consumes 1 Match + 2 Wood)
 //   Fish/Apple            -> eat to restore health
-//   Tools (Axe/Pickaxe)   -> already "equipped" automatically for gathering
+//   Tools                 -> equip/unequip: a tool only works while equipped, one work
+//                            tool in hand at a time; equipping the Wood Cart deploys it
 void HandleInventoryPrimaryAction(void) {
     if (player_item_count == 0) return;
     InventoryItem *item = &player_inventory[selected_inv_index];
@@ -101,7 +107,7 @@ void HandleInventoryPrimaryAction(void) {
                strcmp(item->slot, "Ring") == 0 || IsClothingSlot(item->slot)) {
         ToggleEquipSelectedItem();
     } else if (strcmp(item->slot, "Tool") == 0) {
-        strcpy(arpg_action_log, "TOOL: Already ready to gather - just interact with trees/rocks.");
+        ToggleEquipSelectedItem();
     } else {
         strcpy(arpg_action_log, "INVENTORY: Nothing to do with that item.");
     }
@@ -148,8 +154,8 @@ int WearEquippedBow(void) { return WearEquipped(1); }
 // carry limit while an item sits unequipped in the pack - see
 // RecalculateCarriedWeight(), which excludes anything currently worn/wielded.
 fx GetNamedItemWeight(const char *name) {
-    if (strcmp(name, "Wood") == 0) return HasInventoryItem("Wood Cart") ? FX(0.1) : FX(0.4);
-    if (strcmp(name, "Stone") == 0) return HasInventoryItem("Wood Cart") ? FX(0.15) : FX(0.6);
+    if (strcmp(name, "Wood") == 0) return CartDeployed() ? FX(0.1) : FX(0.4);
+    if (strcmp(name, "Stone") == 0) return CartDeployed() ? FX(0.15) : FX(0.6);
     if (strcmp(name, "Short Sword") == 0) return FxI(2);
     if (strcmp(name, "Long Bow") == 0) return FxI(2);
     if (strcmp(name, "Short Bow") == 0) return FX(1.5);
@@ -159,11 +165,12 @@ fx GetNamedItemWeight(const char *name) {
     if (strcmp(name, "Garlic") == 0) return FX(0.2);
     if (strcmp(name, "Wood Cart") == 0) return FxI(6);
     if (strcmp(name, "Hoe") == 0) return FxI(2);
+    if (strcmp(name, "Hammer") == 0 || strcmp(name, "Shovel") == 0) return FxI(2);
     if (strcmp(name, "Rope") == 0) return FxI(1);
     if (strcmp(name, "Grappling Hook") == 0) return FxI(2);
     if (strcmp(name, "Seeds") == 0) return FX(0.1);
     if (strcmp(name, "Turnip") == 0 || strcmp(name, "Carrot") == 0) return FX(0.5);
-    if (strcmp(name, "Iron Ore") == 0) return HasInventoryItem("Wood Cart") ? FX(0.2) : FX(0.8);
+    if (strcmp(name, "Iron Ore") == 0) return CartDeployed() ? FX(0.2) : FX(0.8);
     if (strcmp(name, "Peyote") == 0) return FX(0.2);
     if (strcmp(name, "Long Sword") == 0) return FxI(5);
     if (strcmp(name, "Axe") == 0) return FxI(4);
@@ -223,6 +230,8 @@ COLORREF ClothingColor(const char *name) {
 void RecalculateCarriedWeight(void) {
     fx total = FxI(0);
     for (int i = 0; i < player_item_count; i++) {
+        const char *n = player_inventory[i].name; // hauls weigh less once the cart is out
+        if (!strcmp(n, "Wood") || !strcmp(n, "Stone") || !strcmp(n, "Iron Ore")) player_inventory[i].weight = GetNamedItemWeight(n);
         if (!player_inventory[i].is_equipped) {
             total += player_inventory[i].weight * player_inventory[i].quantity;
         }
@@ -523,6 +532,21 @@ int NightVisionActive(void) {
         if (player_inventory[i].is_equipped && strcmp(player_inventory[i].name, "Night Vision Ring") == 0) return 1;
     return 0;
 }
+
+// Tools only work while equipped. Work tools share the hand; the cart and rope don't.
+int IsWorkTool(const char *name) {
+    static const char *const tools[6] = { "Pickaxe", "Fishing Pole", "Hoe", "Hammer", "Shovel", "Grappling Hook" };
+    for (int i = 0; i < 6; i++) if (!strcmp(name, tools[i])) return 1;
+    return 0;
+}
+
+int ToolEquipped(const char *name) {
+    for (int i = 0; i < player_item_count; i++)
+        if (player_inventory[i].is_equipped && player_inventory[i].quantity > 0 && !strcmp(player_inventory[i].name, name)) return 1;
+    return 0;
+}
+
+int CartDeployed(void) { return ToolEquipped("Wood Cart"); }
 
 int HasInventoryItem(const char *name) {
     for (int i = 0; i < player_item_count; i++) if (player_inventory[i].quantity > 0 && strcmp(player_inventory[i].name, name) == 0) return 1;

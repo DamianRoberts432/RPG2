@@ -224,7 +224,7 @@ void ProcessGamepadInput(void) {
             DWORD attack_delay_gp = held_weapon && held_weapon->attack_speed_mult < FxI(1) ?
                 (DWORD)FxTrunc(FxDiv(FxI(MELEE_DELAY_MS), held_weapon->attack_speed_mult)) : MELEE_DELAY_MS;
             if (player_stamina < MELEE_SWING_STAMINA) attack_delay_gp = attack_delay_gp * 8 / 5; // tired arms swing slower
-            if ((buttons & XINPUT_GAMEPAD_A) && (GetTickCount() - last_attack_gp > attack_delay_gp)) {
+            if ((buttons & XINPUT_GAMEPAD_A) && !QuickWheelOpen() && (GetTickCount() - last_attack_gp > attack_delay_gp)) {
                 if (shopping) {
                     if (vendor_tab == 0) ShopConfirm(); else HandleVendorSell();
                 } else if (!town_busy_gp && active_weapon != WEAPON_BOW) {
@@ -399,6 +399,10 @@ void ProcessGamepadInput(void) {
         int v_down_kb = (GetAsyncKeyState('V') & 0x8000) != 0;
         if (v_down_kb && !v_key_was_down) CycleCameraZoom();
         v_key_was_down = v_down_kb;
+        static int b_key_was_down = 0;
+        int b_down_kb = (GetAsyncKeyState('B') & 0x8000) != 0;
+        if (b_down_kb && !b_key_was_down && !is_menu_open && !vendor_menu_open) ToggleBuildMode();
+        b_key_was_down = b_down_kb;
 
         static DWORD last_vendor_kb = 0;
         int shopping_kb = vendor_menu_open && IsNearMerchant();

@@ -28,7 +28,7 @@
 #define MAX_BUTTERFLIES 8
 #define DEBRIS_MAX 16
 #define MAX_CRITTERS 6
-#define MERCH_BASE_ITEMS 63
+#define MERCH_BASE_ITEMS 65
 #define MERCH_CAPACITY 72 // room for NewItem lines from the Update folder
 #define MERCH_ITEMS merch_item_count
 extern int merch_item_count;
@@ -52,6 +52,8 @@ extern int merch_item_count;
 #define TOOL_MINE_STAMINA FxI(6)
 #define TOOL_TILL_STAMINA FxI(4)
 #define TOOL_CAST_STAMINA FxI(2)
+#define TOOL_BUILD_STAMINA FxI(5) // a hammer or shovel load fed into a repair
+#define TOOL_DIG_STAMINA FxI(4)
 #define MELEE_DELAY_MS        210 // least time between sword swings
 #define SPELL_COOLDOWN_MS     1500
 #define BACKSTEP_COOLDOWN_MS  2000
@@ -257,6 +259,21 @@ int MountainIsPeak(int cell);
 int IsCliffTile(int c, int r);
 int TryClimbCliff(void);
 int ToolTire(fx cost);
+// Build mode (build.c)
+extern int build_mode;
+void ToggleBuildMode(void);
+int BuildModeInteract(void);
+int BuildRepairPct(int x, int y, int kind);
+void DrawBuildGhost(HDC hdc);
+void DrawBuildBanner(HDC hdc);
+int BuildSave(FILE *f);
+int BuildLoad(FILE *f);
+void BuildReset(void);
+int QuickWheelOpen(void);
+// Towns keep what they need for their own upkeep or next stage off the market.
+int StoryTownShortOf(const char *item, const char *slot, char *why, size_t n);
+int VillageShortOf(const char *item, char *why, size_t n);
+int TownShortOf(const MerchantItem *o, char *why, size_t n);
 COLORREF HeroEyeColor(void);
 COLORREF HeroHairColor(void);
 extern ClassType selected_class;

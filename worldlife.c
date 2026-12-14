@@ -27,7 +27,7 @@ static unsigned LifeRand(void) { life_seed = life_seed * 1103515245u + 12345u; r
 static int OpenTile(int c, int r) {
     if (c < 3 || r < 3 || c >= MAP_SIZE - 3 || r >= MAP_SIZE - 3) return 0;
     int t = VISUAL_MAP[r][c];
-    return t != 1 && t != 12 && !VillageBlocksAt(c, r) && !HighwayAt(c, r) && !FootpathAt(c, r);
+    return t != 1 && t != 12 && !VillageBlocksAt(c, r) && !HighwayAt(c, r); // worn paths come and go, so they never move a ruin
 }
 
 // Nearest spot to (cx, cy) whose 3x3 block is open ground; trees there are cleared.
@@ -194,6 +194,19 @@ int WorldPropInfo(int i, fx *x, fx *y, int *kind) {
     return 1;
 }
 
+int WorldPropTile(int i, int *x, int *y, int *kind) {
+    if (i < 0 || i >= prop_n) return 0;
+    *x = props[i].x; *y = props[i].y; *kind = props[i].kind;
+    return 1;
+}
+
+// 0 ruin, 1 a third rebuilt, 2 two thirds, 3 finished (see build.c).
+int WorldPropStage(int i) {
+    if (i < 0 || i >= prop_n || props[i].kind == PROP_CART) return 0;
+    int pct = BuildRepairPct(props[i].x, props[i].y, props[i].kind);
+    return pct >= 100 ? 3 : pct >= 67 ? 2 : pct >= 34 ? 1 : 0;
+}
+
 int WorldBeastInfo(int i, fx *x, fx *y, int *kind, int *face) {
     for (int k = 0; k < MAX_BEASTS; k++)
         if (beasts[k].active && i-- == 0) { *x = beasts[k].x; *y = beasts[k].y; *kind = beasts[k].kind; *face = beasts[k].face; return 1; }
@@ -239,10 +252,27 @@ void DrawBridgeTile(HDC hdc, int c, int r) {
     Line(hdc, d.x, d.y - lift, cc.x, cc.y - lift, RGB(110, 75, 45), 2);
 }
 
-static void DrawWell(HDC hdc, int x, int y) { // tumbledown stone well, its roof long gone
+// A tumbledown stone well, its roof long gone. Half rebuilt: both posts, crossbar and
+// bucket; finished: a little roof and clear water.
+static void DrawWell(HDC hdc, int x, int y, int pct) {
+    COLORREF wood = RGB(100, 70, 42);
     Ell(hdc, x - 16, y - 8, x + 16, y + 10, RGB(125, 125, 120));
-    Ell(hdc, x - 11, y - 5, x + 11, y + 6, RGB(25, 35, 45));
+    Ell(hdc, x - 11, y - 5, x + 11, y + 6, pct >= 100 ? RGB(40, 70, 95) : RGB(25, 35, 45));
     for (int k = 0; k < 5; k++) { int sx = x - 14 + k * 7; Ell(hdc, sx - 3, y + 4 - (k & 1) * 2, sx + 4, y + 9 - (k & 1) * 2, RGB(150, 148, 140)); }
+    if (pct > 0 && pct < 100) for (int k = 0; k < 3; k++) Ell(hdc, x + 18 + k * 5, y + 8 - (k & 1) * 3, x + 24 + k * 5, y + 13 - (k & 1) * 3, RGB(176, 172, 160)); // fresh stones
+    if (pct >= 50) {
+        Line(hdc, x - 14, y, x - 14, y - 28, wood, 3); Line(hdc, x + 14, y + 2, x + 14, y - 26, wood, 3);
+        Line(hdc, x - 16, y - 26, x + 16, y - 24, wood, 2);
+        Line(hdc, x, y - 25, x, y - 9, RGB(170, 150, 110), 1);
+        POINT bucket[4] = { { x - 4, y - 10 }, { x + 4, y - 10 }, { x + 3, y - 3 }, { x - 3, y - 3 } };
+        Poly(hdc, bucket, 4, RGB(120, 84, 50));
+        if (pct >= 100) {
+            POINT ra[4] = { { x - 20, y - 26 }, { x, y - 40 }, { x + 4, y - 37 }, { x - 15, y - 22 } };
+            POINT rb[4] = { { x, y - 40 }, { x + 20, y - 24 }, { x + 23, y - 21 }, { x + 4, y - 37 } };
+            Poly(hdc, ra, 4, RGB(128, 98, 72)); Poly(hdc, rb, 4, RGB(104, 80, 60));
+        }
+        return;
+    }
     Line(hdc, x - 14, y, x - 15, y - 26, RGB(100, 70, 42), 3);  // one post still stands
     Line(hdc, x + 13, y + 2, x + 22, y - 10, RGB(100, 70, 42), 3); // the other leans
     Line(hdc, x - 15, y - 26, x - 2, y - 18, RGB(100, 70, 42), 2);  // a snapped crossbar
@@ -252,7 +282,10 @@ static void DrawWell(HDC hdc, int x, int y) { // tumbledown stone well, its roof
 static POINT Up(POINT p, int h) { p.y -= h; return p; }
 // A log cabin gone to ruin: gable end still standing with its chimney, the far half
 // of the roof caved in to bare rafters, the side wall broken down, roofing in the grass.
-static void DrawShack(HDC hdc, int x, int y) {
+// Rebuilding: a third in, the near wall is whole; two thirds, the roof is closed and the
+// debris cleared; finished, the door is hung, the window lit and the chimney smokes.
+static void DrawShack(HDC hdc, int x, int y, int pct) {
+    int walls = pct >= 34, roofed = pct >= 67, done = pct >= 100;
     const int h = 26, rise = 20;
     COLORREF logl = RGB(134, 100, 64), logd = RGB(96, 70, 45), seam = RGB(68, 48, 30), plank = RGB(100, 82, 66);
     COLORREF roofl = RGB(122, 102, 84), roofd = RGB(88, 72, 60), dark = RGB(46, 34, 24), stone = RGB(132, 128, 120), stoned = RGB(98, 94, 88);
@@ -268,20 +301,36 @@ static void DrawShack(HDC hdc, int x, int y) {
     Poly(hdc, back, 4, roofd);
     for (int k = 1; k < 6; k++) { POINT p = Lerp(back[0], back[1], k, 6), q = Lerp(back[3], back[2], k, 6); Line(hdc, p.x, p.y, q.x, q.y, RGB(72, 58, 48), 1); }
     POINT inner[4] = { Up(M, h + rise), Up(B, h + rise), Up(E, h), Up(SM, h) }; // through the hole: the shadowed far wall
-    Poly(hdc, inner, 4, dark);
+    if (!roofed) Poly(hdc, inner, 4, dark);
+    if (walls) {
+        POINT side[4] = { S, E, Up(E, h), Up(S, h) };
+        Poly(hdc, side, 4, logd);
+        for (int k = 0; k < 4; k++) { POINT p = Up(S, 6 + k * 5), q = Up(E, 6 + k * 5); Line(hdc, p.x, p.y, q.x, q.y, seam, 1); }
+    } else {
     POINT side[6] = { S, E, Up(E, 6), Up(Lerp(S, E, 2, 3), 11), Up(Lerp(S, E, 1, 3), 21), Up(S, h) }; // near wall, broken down
     Poly(hdc, side, 6, logd);
     static const int course_end[4] = { 6, 5, 3, 2 }; // sixths of the wall each log course still spans
     for (int k = 0; k < 4; k++) { POINT p = Up(S, 6 + k * 5), q = Up(Lerp(S, E, course_end[k], 6), 6 + k * 5); Line(hdc, p.x, p.y, q.x, q.y, seam, 1); }
+    }
     POINT door[4] = { Lerp(S, E, 1, 8), Lerp(S, E, 2, 7), Up(Lerp(S, E, 2, 7), 19), Up(Lerp(S, E, 1, 8), 19) };
-    Poly(hdc, door, 4, RGB(28, 22, 16));
+    Poly(hdc, door, 4, done ? RGB(118, 82, 48) : RGB(28, 22, 16));
     POINT gable[5] = { W, S, Up(S, h), Up(A, h + rise), Up(W, h) }; // the gable end, still whole
     Poly(hdc, gable, 5, logl);
     for (int z = 5; z < h; z += 5) { POINT p = Up(W, z), q = Up(S, z); Line(hdc, p.x, p.y, q.x, q.y, seam, 1); }
     POINT win[4] = { Up(Lerp(W, S, 3, 8), 10), Up(Lerp(W, S, 5, 8), 10), Up(Lerp(W, S, 5, 8), 20), Up(Lerp(W, S, 3, 8), 20) };
-    Poly(hdc, win, 4, RGB(28, 22, 16));
-    Line(hdc, win[1].x, win[1].y, win[1].x + 6, win[1].y + 8, logd, 2); // a shutter hanging off one hinge
+    Poly(hdc, win, 4, done ? RGB(240, 196, 110) : RGB(28, 22, 16));
+    if (!done) Line(hdc, win[1].x, win[1].y, win[1].x + 6, win[1].y + 8, logd, 2); // a shutter hanging off one hinge
     POINT eS = { S.x + 3, S.y - h + 4 }, eSM = { SM.x + 3, SM.y - h + 4 };
+    if (roofed) { // the near slope closed over, ridge whole
+        POINT eE = { E.x + 3, E.y - h + 4 }, full[4] = { Up(A, h + rise + 1), Up(B, h + rise + 1), eE, eS };
+        Poly(hdc, full, 4, roofl);
+        for (int k = 1; k < 6; k++) { POINT p = Lerp(full[0], full[1], k, 6), q = Lerp(eS, eE, k, 6); Line(hdc, p.x, p.y, q.x, q.y, plank, 1); }
+        Line(hdc, full[0].x, full[0].y, full[1].x, full[1].y, seam, 2);
+        if (!done) { for (int k = 0; k < 3; k++) Line(hdc, E.x + 6, E.y + 8 + k * 4, E.x + 26, E.y + 2 + k * 4, k & 1 ? RGB(150, 110, 70) : RGB(176, 134, 86), 3); } // fresh logs
+        else for (int k = 0; k < 3; k++) Ell(hdc, ch.x - 5 + k * 4, ch.y - h - rise - 22 - k * 9, ch.x + 3 + k * 5, ch.y - h - rise - 15 - k * 9, RGB(170, 170, 175)); // smoke
+        return;
+    }
+    if (walls) for (int k = 0; k < 3; k++) Line(hdc, E.x + 6, E.y + 8 + k * 4, E.x + 26, E.y + 2 + k * 4, k & 1 ? RGB(150, 110, 70) : RGB(176, 134, 86), 3);
     POINT front[5] = { Up(A, h + rise + 1), Up(M, h + rise + 1), { eSM.x - 4, eSM.y - 3 }, eSM, eS }; // near slope: the gable half
     Poly(hdc, front, 5, roofl);
     for (int k = 1; k < 5; k++) { POINT p = Lerp(front[0], front[1], k, 5), q = Lerp(eS, eSM, k, 5); Line(hdc, p.x, p.y, q.x, q.y, plank, 1); }
@@ -314,8 +363,9 @@ void DrawLandmarkAtTile(HDC hdc, int c, int r, int sx, int sy) {
         if (props[i].x != c || props[i].y != r) continue;
         int cx = sx, cy = sy + TILE_HEIGHT / 2;
         if (props[i].kind == PROP_SHACK) cy += TILE_HEIGHT / 2; // centred on its 2x2 block
-        if (props[i].kind == PROP_WELL) DrawWell(hdc, cx, cy);
-        else if (props[i].kind == PROP_SHACK) DrawShack(hdc, cx, cy);
+        int pct = props[i].kind == PROP_CART ? 0 : BuildRepairPct(props[i].x, props[i].y, props[i].kind);
+        if (props[i].kind == PROP_WELL) DrawWell(hdc, cx, cy, pct);
+        else if (props[i].kind == PROP_SHACK) DrawShack(hdc, cx, cy, pct);
         else DrawWreckedCart(hdc, cx, cy);
     }
 }

@@ -146,6 +146,7 @@ int SaveWorldMapState(void) {
     ok = ok && TownGrowthSave(f);
     ok = ok && StorySave(f);
     ok = ok && FolkSave(f);
+    ok = ok && BuildSave(f);
     ok = (fclose(f) == 0) && ok;
     if (!ok) { remove(SAVE_TEMP_NAME); return 0; }
     return MoveFileExA(SAVE_TEMP_NAME, SAVE_FILE_NAME, MOVEFILE_REPLACE_EXISTING) != 0;
@@ -215,8 +216,8 @@ int LoadWorldMapState(void) {
     int32_t extra[8];
     int has_extra = has_outfit && fread(extra, sizeof(extra), 1, f) == 1;
     int has_cards2 = has_extra && AdvLoad(f) && fread(cards2, sizeof(cards2), 1, f) == 1 && fread(deck2, sizeof(deck2), 1, f) == 1;
-    FolkReset();
-    if (has_cards2 && ok && TownGrowthLoad(f) && StoryLoad(f)) FolkLoad(f);
+    FolkReset(); BuildReset();
+    if (has_cards2 && ok && TownGrowthLoad(f) && StoryLoad(f) && FolkLoad(f)) BuildLoad(f);
     fclose(f);
     if (!ok) return 0;
     if (hdr.version == 1u) ConvertVersion1(cal, has_cal, items, has_pack ? pack[1] : 0, saved_chests, has_chests, saved_melt, has_world);

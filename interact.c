@@ -84,6 +84,7 @@ void HandleContextInteract(void) {
         }
     }
     if (TryClimbCliff()) return;
+    if (BuildModeInteract()) return; // a repair target in build mode comes before the campfire
     // The bedroll sits one tile from its campfire, so X goes to whichever of
     // the two the hero is standing closer to.
     int fire = FindNearbyCampfire(FX(1.6));
@@ -95,7 +96,7 @@ void HandleContextInteract(void) {
             return;
         }
     }
-    if (HomeBuildInteract() || HomeInteract()) return;
+    if (HomeInteract()) return;
     if (IsNearBedroll()) {
         sleep_fade_frame = 1;
         strcpy(arpg_action_log, "Rested and recovered! You feel the night air...");
@@ -115,7 +116,8 @@ void HandleContextInteract(void) {
         else strcpy(arpg_action_log, village_npcs[i].dialogue);
         return;
     }
-    if (HasInventoryItem("Fishing Pole") && IsFacingWater()) { if (ToolTire(TOOL_CAST_STAMINA)) CastFishingLine(); return; }
+    if (IsFacingWater() && ToolEquipped("Fishing Pole")) { if (ToolTire(TOOL_CAST_STAMINA)) CastFishingLine(); return; }
+    if (IsFacingWater() && HasInventoryItem("Fishing Pole")) { strcpy(arpg_action_log, "FISH: Equip the Fishing Pole in the inventory to cast."); return; }
 
     int px = FxTrunc(player_x);
     int py = FxTrunc(player_y);
@@ -168,12 +170,7 @@ void HandleContextInteract(void) {
         }
     }
 
-    int has_axe = 0;
-    int has_pickaxe = 0;
-    for (int i = 0; i < player_item_count; i++) {
-        if (strcmp(player_inventory[i].name, "Axe") == 0 && player_inventory[i].quantity > 0) has_axe = 1;
-        if (strcmp(player_inventory[i].name, "Pickaxe") == 0 && player_inventory[i].quantity > 0) has_pickaxe = 1;
-    }
+    int has_axe = ToolEquipped("Axe"), has_pickaxe = ToolEquipped("Pickaxe");
 
     if (target_tile == 11) {
         if (chop_frame > 0) return; // already swinging
@@ -183,7 +180,7 @@ void HandleContextInteract(void) {
             SetHeroFacing8(FxI(target_x) + FX(0.5) - player_x, FxI(target_y) + FX(0.5) - player_y);
             strcpy(arpg_action_log, "CHOP: Swinging the axe... stand still.");
         } else {
-            strcpy(arpg_action_log, "CHOP: Need an Axe in inventory to chop trees!");
+            strcpy(arpg_action_log, HasInventoryItem("Axe") ? "CHOP: Equip the Axe in the inventory to chop trees." : "CHOP: You need an Axe to chop trees.");
         }
         return;
     }
@@ -202,12 +199,15 @@ void HandleContextInteract(void) {
             if (iron) sprintf(arpg_action_log, "MINE: An iron vein! +%d Iron Ore, +%d stone.", iron, gained_stone);
             else sprintf(arpg_action_log, "MINE: Quarried stone rock, +%d stone!", gained_stone);
         } else {
-            strcpy(arpg_action_log, "MINE: Need a Pickaxe in inventory to mine rocks!");
+            strcpy(arpg_action_log, HasInventoryItem("Pickaxe") ? "MINE: Equip the Pickaxe in the inventory to mine rocks." : "MINE: You need a Pickaxe to mine rocks.");
         }
         return;
     }
 
-    if (!in_cave && TryTillGround(fpx, fy)) return;
+    if (!build_mode && (ToolEquipped("Hammer") || ToolEquipped("Shovel") || ToolEquipped("Hoe"))) {
+        strcpy(arpg_action_log, "BUILD: Press B (or hold Back and press A) for build mode to use that tool.");
+        return;
+    }
 
     // X/C never lights a new campfire (that is done from the inventory menu via
     // HandleMenuLightFire() to avoid accidental wood loss); it only feeds one.

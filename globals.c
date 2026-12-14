@@ -260,7 +260,10 @@ MerchantItem merchant_catalog[MERCH_CAPACITY] = {
     { "Candle",          "Material", 0,   6, 1, 1, RARITY_COMMON, 0 },
     // Climbing gear: both together climb the cliffs round the mountains (see TryClimbCliff).
     { "Rope",            "Tool",     0,  30, 1, 1, RARITY_COMMON, 0 },
-    { "Grappling Hook",  "Tool",     0, 120, 1, 1, RARITY_COMMON, 0 }
+    { "Grappling Hook",  "Tool",     0, 120, 1, 1, RARITY_COMMON, 0 },
+    // Build mode tools (see build.c): the hammer repairs cabins, the shovel wells and paths.
+    { "Hammer",          "Tool",     0,  25, 1, 1, RARITY_COMMON, 0 },
+    { "Shovel",          "Tool",     0,  20, 1, 1, RARITY_COMMON, 0 }
     // Legendary items are never sold; they only drop from bosses (see HandleEnemyDamage).
 };
 const char *villager_greetings[] = {
