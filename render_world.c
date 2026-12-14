@@ -1,5 +1,6 @@
 #include "game.h"
 #include "worldlife.h"
+#include "procmath.h"
 
 void DrawDroppedItems(HDC hdc) {
     for (int i = 0; i < MAX_DROPPED_ITEMS; i++) {
@@ -44,7 +45,7 @@ void DrawHillGround(HDC hdc, COLORREF base) {
     if (current_biome == BIOME_CAVE || in_cave) return;
     HBRUSH br[9];
     for (int k = 0; k < 9; k++) {
-        int m = 256 + (k - 4) * 7, rr = GetRValue(base) * m / 256, gg = GetGValue(base) * m / 256, bb = GetBValue(base) * m / 256;
+        int m = 256 + (k - 4) * 3, rr = GetRValue(base) * m / 256, gg = GetGValue(base) * m / 256, bb = GetBValue(base) * m / 256;
         br[k] = CreateSolidBrush(RGB(rr > 255 ? 255 : rr, gg > 255 ? 255 : gg, bb > 255 ? 255 : bb));
     }
     HGDIOBJ old = SelectObject(hdc, br[4]);
@@ -535,7 +536,10 @@ void DrawSubterraneanGeology(HDC hdc, int sx, int sy, int tile_seed) {
 int GrassTuftHere(int c, int r) {
     if (in_cave || current_biome == BIOME_CAVE || current_biome == BIOME_CASTLE || inside_home >= 0) return 0;
     unsigned h = (unsigned)RainHash((r * MAP_SIZE + c) * 29 + 3);
-    if (h % (current_biome == BIOME_DESERT || current_biome == BIOME_BEACH ? 16u : 6u)) return 0;
+    // Tufts gather in clumps: dense where a slow noise field is high, sparse elsewhere.
+    int clump = ValueNoise2(FxI(c) / 5, FxI(r) / 5, 0x7F4Au + (uint32_t)current_screen_index) > FX(0.25);
+    unsigned every = current_biome == BIOME_DESERT || current_biome == BIOME_BEACH ? (clump ? 6u : 24u) : (clump ? 2u : 9u);
+    if (h % every) return 0;
     return !FootpathAt(c, r) && !HighwayAt(c, r);
 }
 void DrawGrassTuft(HDC hdc, int sx, int sy, int seed) {
@@ -557,10 +561,12 @@ void DrawGrassTuft(HDC hdc, int sx, int sy, int seed) {
         had_a = a; had_b = b; had_look = look_natural;
     }
     HGDIOBJ old = SelectObject(hdc, pa);
-    for (int k = 0; k < 5; k++) { SelectObject(hdc, k & 1 ? pb : pa); MoveToEx(hdc, sx + base_dx[k], sy + 9, NULL); LineTo(hdc, sx + tip_dx[k] + lean, sy + 9 - height[k] - tall); }
+    static const unsigned char blades[4] = { 0x0A, 0x0E, 0x1B, 0x1F }; // 2, 3, 4 or 5 blades
+    unsigned mask = blades[(unsigned)seed % 4u];
+    for (int k = 0; k < 5; k++) { if (!(mask >> k & 1)) continue; SelectObject(hdc, k & 1 ? pb : pa); MoveToEx(hdc, sx + base_dx[k], sy + 9, NULL); LineTo(hdc, sx + tip_dx[k] + lean, sy + 9 - height[k] - tall); }
     SelectObject(hdc, ink);
     MoveToEx(hdc, sx - 2, sy + 9, NULL); LineTo(hdc, sx - 3 + lean, sy + 3 - tall);
-    MoveToEx(hdc, sx + 1, sy + 9, NULL); LineTo(hdc, sx + 3 + lean, sy + 4 - tall);
+    if (mask & 0x04) { MoveToEx(hdc, sx + 1, sy + 9, NULL); LineTo(hdc, sx + 3 + lean, sy + 4 - tall); }
     SelectObject(hdc, old);
 }
 
@@ -1113,6 +1119,13 @@ fx RaceVisionTiles(void) {
 // darkens everything beyond the hero's sight and warms everything near a
 // fire, so trees, the hero, villagers and monsters all catch the firelight.
 extern int village_light_count;
+// Blend two premultiplied ARGB texels, f/8 of the way from p to q (two channels per multiply).
+static uint32_t LightLerp(uint32_t p, uint32_t q, int f) {
+    if (!f || p == q) return p;
+    uint32_t rb = (((p & 0x00FF00FFu) * (uint32_t)(8 - f) + (q & 0x00FF00FFu) * (uint32_t)f) >> 3) & 0x00FF00FFu;
+    uint32_t ag = ((((p >> 8) & 0x00FF00FFu) * (uint32_t)(8 - f) + ((q >> 8) & 0x00FF00FFu) * (uint32_t)f) >> 3) & 0x00FF00FFu;
+    return rb | (ag << 8);
+}
 void DrawNightDarkness(HDC hdc) {
     fx light = FxAbs(FxSin(day_night_cycle_accumulator));
     fx night = current_biome == BIOME_CAVE ? FxI(1) : FxDiv(FX(0.55) - light, FX(0.35));
@@ -1158,11 +1171,19 @@ void DrawNightDarkness(HDC hdc) {
         low[y * LW + x] = ((uint32_t)a << 24) | ((uint32_t)(255 * aw / 255) << 16) | ((uint32_t)(150 * aw / 255) << 8) | (uint32_t)(60 * aw / 255);
     }
     BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
-    for (int y = 0; y < WINDOW_HEIGHT; y++) { // each texel covers its 8x8 block, then one 1:1 blend
+    // Texels are blended smoothly between their centres, so no 8x8 blocks show at the edge of the light.
+    static uint32_t mid[LW];
+    for (int y = 0; y < WINDOW_HEIGHT; y++) {
         uint32_t *row = px + y * WINDOW_WIDTH;
-        if (y & 7) { memcpy(row, row - WINDOW_WIDTH, WINDOW_WIDTH * 4); continue; }
-        const uint32_t *src = low + (y >> 3) * LW;
-        for (int x = 0; x < WINDOW_WIDTH; x++) row[x] = src[x >> 3];
+        int yy = y < 4 ? 0 : y - 4, ty = yy >> 3, fy = yy & 7;
+        if (ty >= LH - 1) { ty = LH - 1; fy = 0; }
+        const uint32_t *a = low + ty * LW, *b = a + (ty < LH - 1 ? LW : 0);
+        for (int x = 0; x < LW; x++) mid[x] = LightLerp(a[x], b[x], fy);
+        for (int x = 0; x < WINDOW_WIDTH; x++) {
+            int xx = x < 4 ? 0 : x - 4, tx = xx >> 3, f = xx & 7;
+            if (tx >= LW - 1) { tx = LW - 1; f = 0; }
+            row[x] = LightLerp(mid[tx], mid[tx + (tx < LW - 1)], f);
+        }
     }
     AlphaBlend(hdc, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, ldc, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, bf);
 }

@@ -101,22 +101,22 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
     if (!spr) {
     HBRUSH body_b = CreateSolidBrush(body_color); HGDIOBJ prev_body = SelectObject(hdc, body_b);
     POINT body[] = {
-        {sx - FxTrunc(6 * scale), sy + FxTrunc(6 * scale)}, 
-        {sx + FxTrunc(6 * scale), sy + FxTrunc(6 * scale)}, 
-        {sx + FxTrunc(8 * scale), sy + FxTrunc(20 * scale)}, 
-        {sx - FxTrunc(8 * scale), sy + FxTrunc(20 * scale)}
+        {sx - FxTrunc(4 * scale), sy + FxTrunc(3 * scale)}, 
+        {sx + FxTrunc(4 * scale), sy + FxTrunc(3 * scale)}, 
+        {sx + FxTrunc(6 * scale), sy + FxTrunc(20 * scale)}, 
+        {sx - FxTrunc(6 * scale), sy + FxTrunc(20 * scale)}
     }; 
     if (hero_sex) { // bust, waist and hips, a touch more shapely
-        POINT fb[] = { {sx - FxTrunc(5 * scale), sy + FxTrunc(6 * scale)}, {sx + FxTrunc(5 * scale), sy + FxTrunc(6 * scale)}, {sx + FxTrunc(7 * scale), sy + FxTrunc(9 * scale)},
-                       {sx + FxTrunc(4 * scale), sy + FxTrunc(13 * scale)}, {sx + FxTrunc(9 * scale), sy + FxTrunc(20 * scale)}, {sx - FxTrunc(9 * scale), sy + FxTrunc(20 * scale)},
-                       {sx - FxTrunc(4 * scale), sy + FxTrunc(13 * scale)}, {sx - FxTrunc(7 * scale), sy + FxTrunc(9 * scale)} };
+        POINT fb[] = { {sx - FxTrunc(4 * scale), sy + FxTrunc(3 * scale)}, {sx + FxTrunc(4 * scale), sy + FxTrunc(3 * scale)}, {sx + FxTrunc(5 * scale), sy + FxTrunc(8 * scale)},
+                       {sx + FxTrunc(3 * scale), sy + FxTrunc(13 * scale)}, {sx + FxTrunc(7 * scale), sy + FxTrunc(20 * scale)}, {sx - FxTrunc(7 * scale), sy + FxTrunc(20 * scale)},
+                       {sx - FxTrunc(3 * scale), sy + FxTrunc(13 * scale)}, {sx - FxTrunc(5 * scale), sy + FxTrunc(8 * scale)} };
         Polygon(hdc, fb, 8);
     } else Polygon(hdc, body, 4);
     SelectObject(hdc, prev_body); DeleteObject(body_b);
     if (trim != CLOTH_UNKNOWN) { // trim: hem, belt and a V collar in the second colour
-        int hw = hero_sex ? 9 : 8;
+        int hw = hero_sex ? 7 : 6;
         PenLine(hdc, trim_w, trim, sx - FxTrunc((hw - 1) * scale), sy + FxTrunc(19 * scale), sx + FxTrunc((hw - 1) * scale), sy + FxTrunc(19 * scale));
-        PenLine(hdc, trim_w, trim, sx - FxTrunc(5 * scale), sy + FxTrunc(13 * scale), sx + FxTrunc(5 * scale), sy + FxTrunc(13 * scale));
+        PenLine(hdc, trim_w, trim, sx - FxTrunc(4 * scale), sy + FxTrunc(13 * scale), sx + FxTrunc(4 * scale), sy + FxTrunc(13 * scale));
         if (!back) { // the V collar is on the front
             int cx = sx + side * FxTrunc((profile ? 3 : 2) * scale);
             PenLine(hdc, trim_w, trim, cx - FxTrunc(4 * scale), sy + FxTrunc(6 * scale), cx, sy + FxTrunc(10 * scale));
@@ -128,8 +128,8 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
         HBRUSH cb = CreateSolidBrush(cc); HPEN cp = CreatePen(PS_SOLID, 1, RGB(GetRValue(cc) * 3 / 4, GetGValue(cc) * 3 / 4, GetBValue(cc) * 3 / 4));
         HGDIOBJ pcb = SelectObject(hdc, cb), pcp = SelectObject(hdc, cp);
         for (int side = -1; side <= 1; side += 2) {
-            POINT panel[] = { {sx + side * FxTrunc(8 * scale), sy + FxTrunc(5 * scale)}, {sx + side * FxTrunc(3 * scale), sy + FxTrunc(6 * scale)},
-                              {sx + side * FxTrunc(5 * scale), sy + FxTrunc(20 * scale)}, {sx + side * FxTrunc(11 * scale), sy + FxTrunc(22 * scale)} };
+            POINT panel[] = { {sx + side * FxTrunc(6 * scale), sy + FxTrunc(3 * scale)}, {sx + side * FxTrunc(2 * scale), sy + FxTrunc(4 * scale)},
+                              {sx + side * FxTrunc(4 * scale), sy + FxTrunc(20 * scale)}, {sx + side * FxTrunc(8 * scale), sy + FxTrunc(22 * scale)} };
             Polygon(hdc, panel, 4);
         }
         SelectObject(hdc, pcp); SelectObject(hdc, pcb); DeleteObject(cb); DeleteObject(cp);
@@ -148,8 +148,8 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
 
     if (selected_race == RACE_ELF) {
         HPEN ear_p = CreatePen(PS_SOLID, 1, RGB(245, 210, 170)); HGDIOBJ prev_ear_p = SelectObject(hdc, ear_p);
-        MoveToEx(hdc, sx - FxTrunc(8 * scale), sy, NULL); LineTo(hdc, sx - FxTrunc(10 * scale), sy - FxTrunc(4 * scale));
-        MoveToEx(hdc, sx + FxTrunc(8 * scale), sy, NULL); LineTo(hdc, sx + FxTrunc(10 * scale), sy - FxTrunc(4 * scale));
+        MoveToEx(hdc, sx - FxTrunc(6 * scale), sy - FxTrunc(3 * scale), NULL); LineTo(hdc, sx - FxTrunc(8 * scale), sy - FxTrunc(6 * scale));
+        MoveToEx(hdc, sx + FxTrunc(6 * scale), sy - FxTrunc(3 * scale), NULL); LineTo(hdc, sx + FxTrunc(8 * scale), sy - FxTrunc(6 * scale));
         SelectObject(hdc, prev_ear_p); DeleteObject(ear_p);
     }
 
@@ -222,6 +222,7 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
     }
     
     if (!spr) {
+    int body_sy = sy; sy -= FxTrunc(3 * scale); // the head sits up on a neck, not sunk into the shoulders
     if (selected_race == RACE_GNOME && !head_wear) {
         HBRUSH gnome_hat = CreateSolidBrush(RGB(220, 40, 40)); HGDIOBJ prev_hat = SelectObject(hdc, gnome_hat);
         POINT cap[] = {{sx, sy - FxTrunc(32 * scale)}, {sx + FxTrunc(7 * scale), sy + FxTrunc(4 * scale)}, {sx - FxTrunc(7 * scale), sy + FxTrunc(4 * scale)}};
@@ -232,17 +233,18 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
         // in shadow inside it. Elf ears and dwarf beards still poke out.
         HBRUSH hood = CreateSolidBrush(hat_color); HPEN fold = CreatePen(PS_SOLID, 1, RGB(48, 40, 56));
         HGDIOBJ prev_hood = SelectObject(hdc, hood), prev_fold = SelectObject(hdc, fold);
-        POINT cowl[] = { {sx - HS(2), sy - HS(13)}, {sx + HS(3), sy - HS(12)}, {sx + HS(8), sy - HS(7)}, {sx + HS(10), sy + HS(1)}, {sx + HS(10), sy + HS(9)},
-                         {sx + HS(6), sy + HS(12)}, {sx - HS(6), sy + HS(12)}, {sx - HS(10), sy + HS(9)}, {sx - HS(10), sy + HS(1)}, {sx - HS(8), sy - HS(7)} };
-        Polygon(hdc, cowl, 10);
-        MoveToEx(hdc, sx - HS(7), sy + HS(10), NULL); LineTo(hdc, sx - HS(4), sy + HS(5)); // drape folds
-        MoveToEx(hdc, sx + HS(7), sy + HS(10), NULL); LineTo(hdc, sx + HS(4), sy + HS(5));
+        // A slim cowl with a peak that falls back behind the head, close round the face.
+        POINT cowl[] = { {sx - side * HS(3), sy - HS(17)}, {sx + HS(4), sy - HS(12)}, {sx + HS(7), sy - HS(6)}, {sx + HS(7), sy + HS(2)}, {sx + HS(8), sy + HS(9)},
+                         {sx + HS(5), sy + HS(12)}, {sx - HS(5), sy + HS(12)}, {sx - HS(8), sy + HS(9)}, {sx - HS(7), sy + HS(2)}, {sx - HS(7), sy - HS(6)}, {sx - HS(4), sy - HS(12)} };
+        Polygon(hdc, cowl, 11);
+        MoveToEx(hdc, sx - HS(6), sy + HS(10), NULL); LineTo(hdc, sx - HS(3), sy + HS(5)); // drape folds
+        MoveToEx(hdc, sx + HS(6), sy + HS(10), NULL); LineTo(hdc, sx + HS(3), sy + HS(5));
         HBRUSH shade = CreateSolidBrush(RGB(5, 4, 7)); SelectObject(hdc, shade); SelectObject(hdc, GetStockObject(NULL_PEN));
         int hx = sx; sx += side * HS(profile ? 4 : 2); // the face opening turns with the hero
         if (!back) {
-        Ellipse(hdc, sx - HS(5), sy - HS(6), sx + HS(5), sy + HS(6));
+        Ellipse(hdc, sx - HS(4), sy - HS(5), sx + HS(4), sy + HS(6));
         HBRUSH chin = CreateSolidBrush(selected_race == RACE_DWARF ? RGB(225, 180, 145) : RGB(235, 200, 165)); // the chin catches the light under the hood
-        SelectObject(hdc, chin); Ellipse(hdc, sx - HS(3), sy + HS(1), sx + HS(3) + 1, sy + HS(6));
+        SelectObject(hdc, chin); Ellipse(hdc, sx - HS(2), sy + HS(1), sx + HS(2) + 1, sy + HS(5));
         COLORREF ec = HeroEyeColor(), glow = RGB((GetRValue(ec) + 255) / 2, (GetGValue(ec) + 255) / 2, (GetBValue(ec) + 255) / 2);
         HBRUSH halo = CreateSolidBrush(RGB(GetRValue(ec) / 2, GetGValue(ec) / 2, GetBValue(ec) / 2)), eyes = CreateSolidBrush(glow);
         int ew = scale >= FX(1.5) ? 2 : 1, ey = sy - HS(1);
@@ -254,7 +256,7 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
         }
         if (trim != CLOTH_UNKNOWN) { // trimmed edge round the face opening
             HPEN tp = CreatePen(PS_SOLID, trim_w, trim); SelectObject(hdc, tp); SelectObject(hdc, GetStockObject(NULL_BRUSH));
-            Ellipse(hdc, sx - HS(6), sy - HS(7), sx + HS(6), sy + HS(7));
+            Ellipse(hdc, sx - HS(5), sy - HS(6), sx + HS(5), sy + HS(7));
             SelectObject(hdc, prev_fold); DeleteObject(tp);
         }
         DeleteObject(chin); DeleteObject(halo); DeleteObject(eyes);
@@ -263,8 +265,8 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
         SelectObject(hdc, prev_fold); SelectObject(hdc, prev_hood); DeleteObject(fold); DeleteObject(hood); DeleteObject(shade);
         if (selected_race == RACE_ELF) {
             HPEN ear_p = CreatePen(PS_SOLID, 2, RGB(245, 210, 170)); HGDIOBJ prev_ear_p = SelectObject(hdc, ear_p);
-            MoveToEx(hdc, sx - HS(9), sy, NULL); LineTo(hdc, sx - HS(12), sy - HS(5));
-            MoveToEx(hdc, sx + HS(9), sy, NULL); LineTo(hdc, sx + HS(12), sy - HS(5));
+            MoveToEx(hdc, sx - HS(7), sy, NULL); LineTo(hdc, sx - HS(9), sy - HS(4));
+            MoveToEx(hdc, sx + HS(7), sy, NULL); LineTo(hdc, sx + HS(9), sy - HS(4));
             SelectObject(hdc, prev_ear_p); DeleteObject(ear_p);
         }
         if (hero_beard > 0 && !back) {
@@ -276,7 +278,7 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
 #undef HS
     } else {
         HBRUSH hat_b = CreateSolidBrush(hat_color); HGDIOBJ prev_hat = SelectObject(hdc, hat_b);
-        POINT hat[] = {{sx, sy - FxTrunc(14 * scale)}, {sx + FxTrunc(9 * scale), sy + FxTrunc(4 * scale)}, {sx, sy + FxTrunc(8 * scale)}, {sx - FxTrunc(9 * scale), sy + FxTrunc(4 * scale)}};
+        POINT hat[] = {{sx, sy - FxTrunc(14 * scale)}, {sx + FxTrunc(7 * scale), sy + FxTrunc(4 * scale)}, {sx, sy + FxTrunc(7 * scale)}, {sx - FxTrunc(7 * scale), sy + FxTrunc(4 * scale)}};
         Polygon(hdc, hat, 4); SelectObject(hdc, prev_hat); DeleteObject(hat_b);
         if (head_wear && (strcmp(head_wear, "Straw Hat") == 0 || strcmp(head_wear, "Feathered Hat") == 0)) {
             HBRUSH brim_b = CreateSolidBrush(hat_color); HGDIOBJ pbb = SelectObject(hdc, brim_b);
@@ -294,35 +296,35 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
         HBRUSH hair_b = CreateSolidBrush(HeroHairColor());
         HGDIOBJ prev_hb = SelectObject(hdc, hair_b), prev_hp = SelectObject(hdc, GetStockObject(NULL_PEN));
         int hair_len = hero_sex ? 15 : 9;
-        POINT hl[] = { {sx - FxTrunc(9 * scale), sy + FxTrunc(4 * scale)}, {sx - FxTrunc(5 * scale), sy + FxTrunc(6 * scale)}, {sx - FxTrunc(8 * scale), sy + FxTrunc(hair_len * scale)} };
-        POINT hr[] = { {sx + FxTrunc(9 * scale), sy + FxTrunc(4 * scale)}, {sx + FxTrunc(5 * scale), sy + FxTrunc(6 * scale)}, {sx + FxTrunc(8 * scale), sy + FxTrunc(hair_len * scale)} };
+        POINT hl[] = { {sx - FxTrunc(7 * scale), sy + FxTrunc(4 * scale)}, {sx - FxTrunc(4 * scale), sy + FxTrunc(6 * scale)}, {sx - FxTrunc(6 * scale), sy + FxTrunc(hair_len * scale)} };
+        POINT hr[] = { {sx + FxTrunc(7 * scale), sy + FxTrunc(4 * scale)}, {sx + FxTrunc(4 * scale), sy + FxTrunc(6 * scale)}, {sx + FxTrunc(6 * scale), sy + FxTrunc(hair_len * scale)} };
         if (side >= 0 || !profile) Polygon(hdc, hl, 3); // in profile only the far lock shows
         if (side <= 0 || !profile) Polygon(hdc, hr, 3);
         HBRUSH eye_b = CreateSolidBrush(HeroEyeColor()); SelectObject(hdc, eye_b);
         int ew = scale >= FX(1.5) ? 2 : 1, ey = sy + FxTrunc(3 * scale);
         if (back) { // the back of the head: hair, no face
             SelectObject(hdc, hair_b);
-            Ellipse(hdc, sx - FxTrunc(7 * scale), sy + FxTrunc(1 * scale), sx + FxTrunc(7 * scale), sy + FxTrunc((hair_len - 1) * scale));
+            Ellipse(hdc, sx - FxTrunc(5 * scale), sy + FxTrunc(1 * scale), sx + FxTrunc(5 * scale), sy + FxTrunc((hair_len - 1) * scale));
         } else {
             int fc = sx + side * FxTrunc((profile ? 3 : 2) * scale); // the face slides toward the way the hero looks
             HBRUSH skin = CreateSolidBrush(selected_race == RACE_DWARF ? RGB(225, 180, 145) : RGB(235, 200, 165)); SelectObject(hdc, skin);
-            int fw = profile ? 4 : 5;
+            int fw = 4;
             Ellipse(hdc, fc - FxTrunc(fw * scale), sy, fc + FxTrunc(fw * scale) + 1, sy + FxTrunc(9 * scale));
             SelectObject(hdc, eye_b); DeleteObject(skin);
             for (int eside = -1; eside <= 1; eside += 2) {
                 if (profile && eside != side) continue;
-                int ex = fc + eside * FxTrunc((profile ? 2 : 4) * scale);
+                int ex = fc + eside * FxTrunc((profile ? 2 : 2) * scale);
                 RECT er = { ex - ew + 1, ey - ew + 1, ex + ew + 1, ey + ew + 1 }; FillRect(hdc, &er, eye_b);
             }
             if (profile) { // a nose past the eye
                 HBRUSH nose = CreateSolidBrush(selected_race == RACE_DWARF ? RGB(225, 180, 145) : RGB(235, 200, 165)); SelectObject(hdc, nose);
-                POINT n[] = { {sx + side * FxTrunc(7 * scale), sy + FxTrunc(3 * scale)}, {sx + side * FxTrunc(10 * scale), sy + FxTrunc(6 * scale)}, {sx + side * FxTrunc(7 * scale), sy + FxTrunc(7 * scale)} };
+                POINT n[] = { {sx + side * FxTrunc(6 * scale), sy + FxTrunc(3 * scale)}, {sx + side * FxTrunc(8 * scale), sy + FxTrunc(6 * scale)}, {sx + side * FxTrunc(6 * scale), sy + FxTrunc(7 * scale)} };
                 Polygon(hdc, n, 3); SelectObject(hdc, eye_b); DeleteObject(nose);
             }
         }
         SelectObject(hdc, prev_hp); SelectObject(hdc, prev_hb); DeleteObject(hair_b); DeleteObject(eye_b);
     }
-
+    sy = body_sy;
     }
 
     // Distinct charging ring on hero indicates bow is held and charging; projectile is only released post-release
