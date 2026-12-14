@@ -162,6 +162,18 @@ int StoryCloseUp(int *npc, int *king) {
 }
 const char *StoryHeroLine(DWORD *at) { *at = hero_said_at; return hero_said[0] ? hero_said : 0; }
 int StoryKidNpc(void) { return Valid(story_kid) ? story_kid : -1; }
+// Pip, the town giver and the reeve: X on them always opens the story talk.
+int StoryNpc(int i) { return Valid(i) && (i == story_kid || i == story_giver || i == story_reeve); }
+// Someone the story needs you to talk to now: they get a "!" over their head.
+int StoryNpcUrgent(int i) {
+    if (!Valid(i)) return 0;
+    if (AtElysium()) {
+        if (i == story_kid) return S_STEP == ST_WAKE;
+        if (i == story_giver) return S_STEP == ST_WOOD || S_STEP == ST_FOOD || S_STEP == ST_FARM;
+        return (S_STEP == ST_STONE && village_npcs[i].type == 3) || (S_STEP == ST_KING && village_npcs[i].type == 6);
+    }
+    return AtSister() && i == story_reeve && S_STEP == ST_SISTER;
+}
 int StoryRowCount(void) { BuildStoryRows(); return row_n; }
 const char *StoryRowText(int k) { return k >= 0 && k < row_n ? row_text[k] : ""; }
 const char *StoryTitle(void) { return title_buf; }

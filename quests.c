@@ -133,6 +133,19 @@ int QuestDeliverTo(int npc_type) {
     return 1;
 }
 
+// A "!" for whoever can close the job: the parcel's recipient, or (once the
+// goods or count are in hand) the first villager on screen.
+int QuestUrgentFor(int i) {
+    QuestTemplate *t = ActiveQuest();
+    if (!t || i < 0 || i >= village_npc_count) return 0;
+    int type = village_npcs[i].type;
+    if (t->fetch == Q_DELIVER) return recipients[village_quest[2] % RECIPIENT_COUNT].type == type;
+    int ready = t->fetch == Q_GATHER ? GetMaterialCount(t->item) >= village_quest[2] : village_quest[3] >= village_quest[2];
+    if (!ready || type != 0 || StoryNpc(i)) return 0; // story characters talk story, not pay
+    for (int k = 0; k < i; k++) if (village_npcs[k].type == 0 && !StoryNpc(k)) return 0;
+    return 1;
+}
+
 static void NoteQuestProgress(int kind, const char *what) {
     QuestTemplate *t = ActiveQuest();
     if (!t || t->fetch != kind || village_quest[3] >= village_quest[2]) return;

@@ -241,6 +241,9 @@ COLORREF HomeRoofColor(int front);
 COLORREF HomeWallColor(int front);
 int HomeBuildInteract(void);
 void UpdatePlayerHome(void);
+int StoryNpcUrgent(int i);
+int StoryNpc(int i);
+int QuestUrgentFor(int i);
 int PlaceFurniture(void);
 #define DECOR_MAX 22 // home decorations use bits FURNITURE_KINDS.. of player_home[5]
 int DecorCount(void);

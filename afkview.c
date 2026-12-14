@@ -659,6 +659,19 @@ static void Eyes(fx cx, fx cy, fx along, fx side, fx z, fx e, COLORREF col) {
     face_bias = saved; face_glow = 0;
 }
 
+// Eyes on the flat sides of a long head (cattle, horses, wolves), seen side-on.
+static void SideEyes(fx cx, fx cy, fx along, fx side, fx z, fx e, COLORREF col) {
+    fx saved = face_bias; face_bias = FX(0.05); face_glow = 1;
+    for (int k = -1; k <= 1; k += 2) {
+        fx x = cx + FxMul(hcos, along) - FxMul(hsin, side) * k, y = cy + FxMul(hsin, along) + FxMul(hcos, side) * k;
+        fx v[4][3] = { { x - FxMul(hcos, e), y - FxMul(hsin, e), z - e }, { x + FxMul(hcos, e), y + FxMul(hsin, e), z - e },
+                       { x + FxMul(hcos, e), y + FxMul(hsin, e), z + e }, { x - FxMul(hcos, e), y - FxMul(hsin, e), z + e } };
+        fx c[3] = { x + FxMul(hsin, FX(0.05)) * k, y - FxMul(hcos, FX(0.05)) * k, z };
+        AddFace(v, 4, col, c, 0);
+    }
+    face_bias = saved; face_glow = 0;
+}
+
 // A wing hinged along the body, raised by angle f; seen from above or below.
 static void Wing(fx cx, fx cy, fx z, fx len, fx span, fx f, int sidek, COLORREF col) {
     fx sx = -hsin * sidek, sy = hcos * sidek, tip = FxMul(span, FxCos(f)), up = FxMul(span, FxSin(f));
@@ -779,10 +792,12 @@ static void AnimalMesh(const FpThing *t) {
     } else if (type == 3) { // bat
         fx zb = FX(0.6) + FxMul(FxSin(Tk(now, 200) + FxI(idx)), FX(0.08));
         OBox(x, y, FX(0.0), FX(0.0), zb, zb + FX(0.06), FX(0.03), FX(0.025), RGB(45, 40, 50));
+        Eyes(x, y, FX(0.03), FX(0.012), zb + FX(0.045), FX(0.006), RGB(220, 50, 40));
         Wing(x, y, zb + FX(0.04), FX(0.04), FX(0.12), FxMul(FxSin(Tk(now, 70)), FX(0.8)), 1, RGB(60, 52, 66)); Wing(x, y, zb + FX(0.04), FX(0.04), FX(0.12), FxMul(FxSin(Tk(now, 70)), FX(0.8)), -1, RGB(60, 52, 66));
     } else if (type == 4) { // scorpion: flat body, pincers, tail curled up and over
         COLORREF c = RGB(150, 95, 45);
         OBox(x, y, FX(0.0), FX(0.0), FX(0.0), FX(0.03), FX(0.05), FX(0.03), c);
+        Eyes(x, y, FX(0.05), FX(0.012), FX(0.03), FX(0.005), black);
         OBox(x, y, FX(0.07), FX(0.035), FX(0.0), FX(0.02), FX(0.025), FX(0.012), c); OBox(x, y, FX(0.07), -FX(0.035), FX(0.0), FX(0.02), FX(0.025), FX(0.012), c);
         for (int sgm = 0; sgm < 4; sgm++) OBox(x, y, -FX(0.06) - sgm * FX(0.012) + (sgm > 2) * FX(0.03), FX(0.0), FX(0.02) + sgm * FX(0.025), FX(0.045) + sgm * FX(0.025), FX(0.012), FX(0.01), c);
     } else if (type == 5) { // toad
@@ -794,25 +809,45 @@ static void AnimalMesh(const FpThing *t) {
     }
 }
 
-// Ground shadows thrown away from nearby campfires and torches at night.
+// Ground shadows thrown away from nearby campfires and torches at night: a
+// figure's silhouette (legs, torso and head, spreading as it leaves the feet),
+// cast only by the two nearest lights, the second one fainter.
 extern int village_light_count;
+static void ShadowPiece(fx x, fx y, fx dx, fx dy, const fx (*pt)[2], int n, fx len, fx wide, COLORREF col) {
+    fx v[8][3], below[3] = { x, y, -FX(1.0) };
+    for (int k = 0; k < n; k++) {
+        fx a = FxMul(pt[k][0], len), s = FxMul(FxMul(pt[k][1], wide), FX(1.0) + pt[k][0] / 2);
+        v[k][0] = x + FxMul(dx, a) - FxMul(dy, s); v[k][1] = y + FxMul(dy, a) + FxMul(dx, s); v[k][2] = FX(0.01);
+    }
+    AddFace(v, n, col, below, 0);
+}
 static void FireShadows(fx x, fx y, fx tall) {
     if (scene_lit > FX(0.65) || in_cave) return;
     fx lx[MAX_CAMPFIRES + MAX_VILLAGE_LIGHTS], ly[MAX_CAMPFIRES + MAX_VILLAGE_LIGHTS]; int n = 0;
     for (int i = 0; i < MAX_CAMPFIRES; i++)
         if (campfires[i].active && campfires[i].screen_id == current_screen_index) { lx[n] = (campfires[i].x); ly[n++] = (campfires[i].y); }
     for (int i = 0; i < village_light_count && i < MAX_VILLAGE_LIGHTS; i++) { lx[n] = (village_lights[i].x); ly[n++] = (village_lights[i].y); }
-    fx saved = face_bias; face_bias = FX(0.02); face_glow = 1;
+    static const fx legs[4][2] = { { FX(0.0), FX(0.8) }, { FX(0.0), -FX(0.8) }, { FX(0.48), -FX(0.62) }, { FX(0.48), FX(0.62) } };
+    static const fx torso[6][2] = { { FX(0.44), FX(0.8) }, { FX(0.44), -FX(0.8) }, { FX(0.7), -FX(1.1) }, { FX(0.8), -FX(0.55) }, { FX(0.8), FX(0.55) }, { FX(0.7), FX(1.1) } };
+    static const fx head[8][2] = { { FX(0.8), FX(0.45) }, { FX(0.8), -FX(0.45) }, { FX(0.86), -FX(0.72) }, { FX(0.95), -FX(0.72) },
+                                   { FX(1.0), -FX(0.4) }, { FX(1.0), FX(0.4) }, { FX(0.95), FX(0.72) }, { FX(0.86), FX(0.72) } };
+    int pick[2] = { -1, -1 }; fx nd[2] = { FX(6.0), FX(6.0) };
     for (int i = 0; i < n; i++) {
         fx dx = x - lx[i], dy = y - ly[i], d = FxSqrt(FxMul(dx, dx) + FxMul(dy, dy));
-        if (d < FX(0.2) || d > FX(6.0)) continue;
-        dx = FxDiv(dx, d); dy = FxDiv(dy, d);
-        fx len = FxMul(tall, (FX(0.8) + FxMul(d, FX(0.35)))), w = FX(0.1), flick = FX(1.0) + FxMul(FxSin(Tk(GetTickCount(), 90) + FxI(i)), FX(0.06));
-        fx v[4][3] = { { x - FxMul(dy, w), y + FxMul(dx, w), FX(0.01) }, { x + FxMul(dy, w), y - FxMul(dx, w), FX(0.01) },
-                          { x + FxMul(FxMul(dx, len), flick) + FxMul(FxMul(dy, w), FX(1.6)), y + FxMul(FxMul(dy, len), flick) - FxMul(FxMul(dx, w), FX(1.6)), FX(0.01) },
-                          { x + FxMul(FxMul(dx, len), flick) - FxMul(FxMul(dy, w), FX(1.6)), y + FxMul(FxMul(dy, len), flick) + FxMul(FxMul(dx, w), FX(1.6)), FX(0.01) } };
-        fx below[3] = { x, y, -FX(1.0) };
-        AddFace(v, 4, RGB(14, 16, 14), below, 0);
+        if (d < FX(0.2) || d >= nd[1]) continue;
+        if (d < nd[0]) { pick[1] = pick[0]; nd[1] = nd[0]; pick[0] = i; nd[0] = d; } else { pick[1] = i; nd[1] = d; }
+    }
+    fx saved = face_bias; face_bias = FX(0.02); face_glow = 1;
+    for (int j = 0; j < 2; j++) {
+        int i = pick[j];
+        if (i < 0) continue;
+        fx dx = FxDiv(x - lx[i], nd[j]), dy = FxDiv(y - ly[i], nd[j]);
+        fx flick = FX(1.0) + FxMul(FxSin(Tk(GetTickCount(), 90) + FxI(i)), FX(0.06));
+        fx len = FxMul(FxMul(tall, FX(0.8) + FxMul(nd[j], FX(0.35))), flick), wide = FxMul(tall, FX(0.14));
+        COLORREF col = j ? RGB(30, 33, 30) : RGB(14, 16, 14);
+        ShadowPiece(x, y, dx, dy, legs, 4, len, wide, col);
+        ShadowPiece(x, y, dx, dy, torso, 6, len, wide, col);
+        ShadowPiece(x, y, dx, dy, head, 8, len, wide, col);
     }
     face_bias = saved; face_glow = 0;
 }
@@ -1254,6 +1289,7 @@ static void DetailMesh(const FpThing *t) {
             OBox(x, y, bl + FX(0.22), FX(0.0), hz - FX(0.22), hz - FX(0.11), FX(0.03), FX(0.09), RGB(226, 168, 164)); // muzzle
             OBox(x, y, bl + FX(0.08), FX(0.09), hz, hz + FX(0.07), FX(0.02), FX(0.02), RGB(232, 222, 190)); // horns
             OBox(x, y, bl + FX(0.08), -FX(0.09), hz, hz + FX(0.07), FX(0.02), FX(0.02), RGB(232, 222, 190));
+            SideEyes(x, y, bl + FX(0.14), FX(0.12), hz - FX(0.07), FX(0.025), dark);
             OBox(x, y, -bl - FX(0.02), FX(0.0), leg - FX(0.02), ct - FX(0.04), FX(0.015), FX(0.015), hide); // tail and its tuft
             OBox(x, y, -bl - FX(0.02), FX(0.0), leg - FX(0.08), leg - FX(0.02), FX(0.03), FX(0.03), dark);
             hcos = FX(1.0); hsin = FX(0.0);
@@ -1265,10 +1301,12 @@ static void DetailMesh(const FpThing *t) {
         if (kind == BEAST_HORSE) {
             OBox(x, y, bl + FX(0.05), FX(0.0), top - FX(0.1), top + FX(0.3), FX(0.08), FX(0.07), hide);
             OBox(x, y, bl + FX(0.18), FX(0.0), top + FX(0.15), top + FX(0.3), FX(0.14), FX(0.06), hide);
+            SideEyes(x, y, bl + FX(0.18), FX(0.06), top + FX(0.25), FX(0.022), dark);
             OBox(x, y, -bl - FX(0.04), FX(0.0), leg, top - FX(0.05), FX(0.03), FX(0.04), dark);
         } else {
             fx hz = kind == BEAST_COW ? top - FX(0.05) : top - FX(0.02);
             OBox(x, y, bl + FX(0.1), FX(0.0), hz - FX(0.18), hz, FX(0.12), bw * 3 / 4, hide);
+            SideEyes(x, y, bl + FX(0.16), bw * 3 / 4, hz - FX(0.06), FX(0.02), kind == BEAST_WOLF ? RGB(230, 180, 40) : dark);
             if (kind == BEAST_WOLF) { OBox(x, y, bl + FX(0.06), FX(0.04), hz, hz + FX(0.08), FX(0.02), FX(0.02), dark); OBox(x, y, bl + FX(0.06), -FX(0.04), hz, hz + FX(0.08), FX(0.02), FX(0.02), dark); }
             OBox(x, y, -bl - FX(0.12), FX(0.0), top - FX(0.12), top - FX(0.06), FX(0.12), FX(0.03), kind == BEAST_WOLF ? hide : dark);
         }
