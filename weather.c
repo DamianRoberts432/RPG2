@@ -613,10 +613,111 @@ void DrawSeasonalGroundCover(HDC hdc) {
     for (int i = 0; i < 4; i++) DeleteObject(leaf_b[i]);
 }
 
+// Swamp and meadow life, done the Saturn way: no see-through fog layers, only a
+// few small bright sprites and dotted lines. Fireflies blink over fields,
+// forests and swamps on warm nights, will-o'-wisps drift over swamps after
+// dark, and neon-green stench lines curl up off the swamp at any hour.
+static fx NightAmount(void) {
+    fx h = HourOfDay();
+    if (h >= FxI(21) || h < FxI(4)) return FxI(1);
+    if (h >= FX(19.5)) return FxDiv(h - FX(19.5), FX(1.5));
+    if (h < FxI(5)) return FxI(5) - h;
+    return FxI(0);
+}
+static fx EffectSeconds(void) { return (fx)((int64_t)(GetTickCount() % 600000u) * FX_ONE / 1000); }
+static void Dot(HDC hdc, int x, int y, int r, COLORREF col) {
+    HBRUSH b = CreateSolidBrush(col); RECT q = { x - r, y - r, x + r, y + r }; FillRect(hdc, &q, b); DeleteObject(b);
+}
+// Effects are tied to tiles round the hero (about a screen's worth), so the
+// loop is bounded and each spot stays put as you walk.
+#define FX_REACH 16
+#define FOR_NEAR_TILES(c, r) for (int r = FxTrunc(player_y) - FX_REACH; r <= FxTrunc(player_y) + FX_REACH; r++) \
+    for (int c = FxTrunc(player_x) - FX_REACH; c <= FxTrunc(player_x) + FX_REACH; c++) if (r >= 0 && c >= 0 && r < MAP_SIZE && c < MAP_SIZE)
+static unsigned TileHash(int c, int r, int salt) { return (unsigned)RainHash(current_screen_index * 4099 + r * MAP_SIZE + c + salt * 7919); }
+static void DrawFireflies(HDC hdc) {
+    int ok = current_biome == BIOME_PRAIRIE || current_biome == BIOME_GRASSLANDS || current_biome == BIOME_FOREST ||
+             current_biome == BIOME_SWAMP || current_biome == BIOME_LAKE || current_biome == BIOME_RIVER;
+    fx night = NightAmount();
+    if (!ok || night < FX(0.2) || current_season == SEASON_WINTER || current_weather == WEATHER_RAIN || current_weather == WEATHER_SNOW) return;
+    DWORD now = GetTickCount(); fx t = EffectSeconds();
+    unsigned density = current_biome == BIOME_SWAMP ? 9u : 6u;
+    FOR_NEAR_TILES(c, r) {
+        unsigned h = TileHash(c, r, 1), cycle = 1800u + (h >> 8) % 1700u;
+        if (h % 100u >= density || (int)((h >> 4) % 100u) > FxTrunc(night * 100) || (now + h) % cycle > cycle * 3 / 5) continue; // fewer at dusk; each blinks at its own pace
+        fx x = FxI(c) + FX(0.5) + FxMul(FX(0.9), FxSin(FxMul(t, FX(0.5) + FxI((int)(h % 5u)) / 10) + FxI((int)(h % 13u))));
+        fx y = FxI(r) + FX(0.5) + FxMul(FX(0.9), FxCos(FxMul(t, FX(0.4) + FxI((int)((h >> 4) % 5u)) / 10) + FxI((int)(h % 11u))));
+        int sx, sy; GetIsoCoords(x, y, &sx, &sy);
+        sy -= 8 + (int)((h >> 16) % 16u) + FxTrunc(FxMul(FxI(4), FxSin(FxMul(t, FX(1.3)) + FxI((int)(h % 17u)))));
+        if (sx < -8 || sx > WINDOW_WIDTH + 8 || sy < -8 || sy > WINDOW_HEIGHT + 8) continue;
+        Dot(hdc, sx, sy, 3, RGB(35, 90, 20)); Dot(hdc, sx, sy, 2, RGB(90, 200, 40)); Dot(hdc, sx, sy, 1, RGB(220, 255, 120));
+    }
+}
+static void DrawWisps(HDC hdc) {
+    if (current_biome != BIOME_SWAMP || NightAmount() < FX(0.5)) return;
+    fx t = EffectSeconds();
+    HGDIOBJ op = SelectObject(hdc, GetStockObject(NULL_PEN));
+    FOR_NEAR_TILES(c, r) {
+        unsigned h = TileHash(c, r, 2);
+        if (h % 100u >= 3u || VISUAL_MAP[r][c] != 12) continue; // they hang over the bog water
+        fx sp = FX(0.18) + FxI((int)((h >> 8) % 7u)) / 50;
+        for (int j = 3; j >= 0; j--) { // a short fading trail, then the glowing orb
+            fx tj = t - j * FX(0.35), a = FxMul(tj, sp) + FxI((int)(h % 9u));
+            int sx, sy; GetIsoCoords(FxI(c) + FX(0.5) + FxMul(FX(2.5), FxSin(a)), FxI(r) + FX(0.5) + FxMul(FX(1.8), FxSin(2 * a + FxI(1))), &sx, &sy);
+            sy -= 18 + FxTrunc(FxMul(FxI(5), FxSin(FxMul(tj, FX(1.1)) + FxI((int)(h % 5u)))));
+            if (sx < -20 || sx > WINDOW_WIDTH + 20 || sy < -20 || sy > WINDOW_HEIGHT + 20) continue;
+            if (j) { Dot(hdc, sx, sy, 1, j == 1 ? RGB(110, 200, 180) : j == 2 ? RGB(70, 140, 130) : RGB(45, 95, 90)); continue; }
+            HBRUSH glow = CreateSolidBrush(RGB(55, 125, 120)), body = CreateSolidBrush(RGB(170, 255, 230));
+            HGDIOBJ ob = SelectObject(hdc, glow); Ellipse(hdc, sx - 6, sy - 5, sx + 7, sy + 6);
+            SelectObject(hdc, body); Ellipse(hdc, sx - 3, sy - 3, sx + 4, sy + 4);
+            SelectObject(hdc, ob); DeleteObject(glow); DeleteObject(body);
+            Dot(hdc, sx, sy, 1, RGB(255, 255, 255));
+        }
+    }
+    SelectObject(hdc, op);
+}
+static void DrawSwampStench(HDC hdc) {
+    if (current_biome != BIOME_SWAMP || current_weather == WEATHER_RAIN || current_weather == WEATHER_SNOW) return;
+    fx t = EffectSeconds();
+    DWORD now = GetTickCount();
+    HPEN bright = CreatePen(PS_SOLID, 2, RGB(120, 255, 60)), dim = CreatePen(PS_SOLID, 1, RGB(55, 150, 35));
+    HGDIOBJ op = SelectObject(hdc, bright);
+    FOR_NEAR_TILES(c, r) {
+        unsigned h = TileHash(c, r, 3);
+        if (VISUAL_MAP[r][c] == 12 ? h % 100u >= 14u : h % 1000u >= 12u) continue; // curls rise mostly off the water
+        int sx, sy; GetIsoCoords(FxI(c) + FX(0.5), FxI(r) + FX(0.5), &sx, &sy);
+        if (sx < -30 || sx > WINDOW_WIDTH + 30 || sy < -10 || sy > WINDOW_HEIGHT + 50) continue;
+        int rise = (int)((now / 70 + h) % 10u), k = (int)(h % 13u);
+        for (int s = 0; s < 2; s++) { // two curling strands, broken into rising dashes
+            int px = sx + s * 7 - 3, py = sy - rise;
+            for (int j = 0; j < 7; j++) {
+                int nx = sx + s * 7 - 3 + FxTrunc(FxMul(FxI(3), FxSin(FxI(j) * 9 / 10 + FxMul(t, FX(1.8)) + FxI(k + s * 3)))), ny = sy - rise - (j + 1) * 5;
+                if ((j + s) % 2 == 0) { SelectObject(hdc, j < 4 ? bright : dim); MoveToEx(hdc, px, py, NULL); LineTo(hdc, nx, ny); }
+                px = nx; py = ny;
+            }
+        }
+    }
+    FOR_NEAR_TILES(c, r) { // low dotted vapour bands drifting over the bog
+        unsigned h = TileHash(c, r, 4);
+        if (h % 1000u >= 20u) continue;
+        int sx, sy, k = (int)(h % 11u); GetIsoCoords(FxI(c), FxI(r), &sx, &sy);
+        sx += FxTrunc(FxMul(FxI(30), FxSin(FxMul(t, FX(0.12)) + FxI(k))));
+        if (sx < -160 || sx > WINDOW_WIDTH + 160 || sy < -10 || sy > WINDOW_HEIGHT + 10) continue;
+        for (int x = -80; x <= 80; x += 6) {
+            int y = sy - 6 + FxTrunc(FxMul(FxI(3), FxSin(FxI(x) / 20 + FxMul(t, FX(0.7)) + FxI(k))));
+            if ((x / 6 + k) % 3) Dot(hdc, sx + x, y, 1, (x > -50 && x < 50) ? RGB(90, 205, 55) : RGB(55, 140, 40));
+        }
+    }
+    SelectObject(hdc, op); DeleteObject(bright); DeleteObject(dim);
+}
+
 void DrawWeatherEffects(HDC hdc) {
     if (current_biome == BIOME_CAVE) return;
     DrawRainZones(hdc);
     DrawSnowfall(hdc);
     DrawFallingLeaves(hdc);
     DrawFogPatches(hdc);
+    if (in_cave || inside_home >= 0) return;
+    DrawSwampStench(hdc);
+    DrawWisps(hdc);
+    DrawFireflies(hdc);
 }
