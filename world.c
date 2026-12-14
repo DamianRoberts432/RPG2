@@ -207,8 +207,7 @@ BiomeType PickBiomeForScreen(int gx, int gy) {
     fx lat = FxDiv(FxAbs(FxI(gy) + FX(0.5) - FxI(META_GRID_SIZE) / 2), FxI(META_GRID_SIZE) / 2); // 0 equator .. 1 pole
     if (b == BIOME_DESERT && lat > FX(0.5)) b = BIOME_PRAIRIE;
     if (b == BIOME_TUNDRA && lat < FX(0.55)) b = BIOME_FOREST;
-    if (lat > FX(0.86) && (b == BIOME_PRAIRIE || b == BIOME_FOREST || b == BIOME_GRASSLANDS || b == BIOME_SWAMP || b == BIOME_DESERT)) b = BIOME_TUNDRA; // polar snowfields
-    else if (lat > FX(0.8) && (b == BIOME_PRAIRIE || b == BIOME_FOREST) && rand() % 100 < 65) b = BIOME_TUNDRA;
+    if (lat > FX(0.8) && (b == BIOME_PRAIRIE || b == BIOME_FOREST) && rand() % 100 < 65) b = BIOME_TUNDRA;
     // Deserts sit in the middle band, mostly toward the far east and far west.
     fx lon = FxDiv(FxAbs(FxI(gx) + FX(0.5) - FxI(META_GRID_SIZE) / 2), FxI(META_GRID_SIZE) / 2); // 0 centre .. 1 east/west edge
     if (b == BIOME_DESERT && lon < FX(0.4) && rand() % 100 < 70) b = BIOME_PRAIRIE;

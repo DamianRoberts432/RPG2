@@ -260,6 +260,13 @@ void GenerateWholeWorld(uint32_t seed) {
     }
     SmoothBiomes(sm, lock);
     for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) world_biome[y][x] = (uint8_t)(sm[y][x] - 1);
+    // Polar snowfields: the 4 rows at each pole turn to tundra, after every roll and
+    // site is placed so nothing else moves, and only on screens no save has seen.
+    for (int y = 0; y < WG; y++) for (int x = 0; x < WG; x++) {
+        int b = world_biome[y][x];
+        if ((y >= 4 && y < WG - 4) || keep[y][x] || world_site[y][x] || world_road[y][x]) continue;
+        if (b == BIOME_PRAIRIE || b == BIOME_FOREST || b == BIOME_GRASSLANDS || b == BIOME_SWAMP || b == BIOME_DESERT) world_biome[y][x] = BIOME_TUNDRA;
+    }
     world_ready = 1;
     FolkWorldChanged();
     srand((unsigned)GetTickCount());
