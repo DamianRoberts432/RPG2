@@ -571,12 +571,19 @@ void DrawGrassTuft(HDC hdc, int sx, int sy, int seed) {
 }
 
 void DrawGroundSceneryDecals(HDC hdc, int sx, int sy, int type, int seed) {
-    if (type == 2) { 
-        HBRUSH petal = CreateSolidBrush((seed % 2 == 0) ? RGB(245, 90, 120) : RGB(235, 220, 60));
-        HGDIOBJ old = SelectObject(hdc, petal);
-        RECT h = { sx - 4, sy + 2, sx + 4, sy + 6 }, v = { sx - 1, sy, sx + 2, sy + 8 };
-        FillRect(hdc, &h, petal); FillRect(hdc, &v, petal);
-        SelectObject(hdc, old); DeleteObject(petal);
+    if (type == 2) { // a little clump of 2-3 wildflowers on stems, as in meadows of the reference video
+        static const COLORREF bloom[4] = { RGB(236, 104, 128), RGB(236, 214, 82), RGB(240, 236, 224), RGB(168, 128, 214) };
+        static const signed char at[3][2] = { { -4, 1 }, { 3, -1 }, { 0, 4 } };
+        HBRUSH petal = CreateSolidBrush(bloom[(unsigned)seed % 4u]), eye = CreateSolidBrush(RGB(250, 206, 70));
+        HPEN stem = CreatePen(PS_SOLID, 1, RGB(70, 118, 52)); HGDIOBJ op = SelectObject(hdc, stem);
+        int n = 2 + (int)((unsigned)RainHash(seed * 5 + 1) % 2u);
+        for (int k = 0; k < n; k++) {
+            int fx0 = sx + at[k][0], fy0 = sy + at[k][1];
+            MoveToEx(hdc, fx0, fy0 + 7, NULL); LineTo(hdc, fx0, fy0 + 2);
+            RECT h = { fx0 - 2, fy0, fx0 + 3, fy0 + 3 }, v = { fx0 - 1, fy0 - 1, fx0 + 2, fy0 + 4 }, c = { fx0, fy0 + 1, fx0 + 1, fy0 + 2 };
+            FillRect(hdc, &h, petal); FillRect(hdc, &v, petal); FillRect(hdc, &c, eye);
+        }
+        SelectObject(hdc, op); DeleteObject(stem); DeleteObject(petal); DeleteObject(eye);
     } else if (type == 3) { 
         HBRUSH stone = CreateSolidBrush(RGB(100, 105, 115)); HGDIOBJ old = SelectObject(hdc, stone);
         POINT poly[] = {{sx - 6, sy + 2}, {sx + 8, sy}, {sx + 4, sy + 8}, {sx - 4, sy + 6}};
@@ -1253,6 +1260,7 @@ void DrawCanopyShadows(HDC hdc) {
         }
         int height = hs[n - 1], bx = sx, by = sy + 22; // the trunk's foot
         fx len = FxMul(FX(1.6) + 2 * oy, FxI(height)); // long even at noon, like a low northern sun
+        if (lit < FX(0.35)) len = FxMul(len, FX(0.45)); // moonlight: short, faint pools under the trees, not long pillars
         int dx = FxTrunc(FxMul(FxMul(ox, FX(0.5)) - FX(0.55), len)), dy = FxTrunc(FxMul(FX(0.45) + FxMul(oy, FX(0.35)), len));
         int dl = FxTrunc(FxLen(FxI(dx), FxI(dy))); if (dl < 1) dl = 1;
         int pux = -dy * 100 / dl, puy = dx * 50 / dl; // sideways along the ground, flattened by the view
@@ -1266,7 +1274,17 @@ void DrawCanopyShadows(HDC hdc) {
     GdiFlush();
     COLORREF sc = PalColor(snow_cover > FX(0.5) || current_biome == BIOME_TUNDRA ? RGB(40, 60, 110) : RGB(16, 28, 22));
     uint32_t v = ((uint32_t)alpha << 24) | ((uint32_t)(GetRValue(sc) * alpha / 255) << 16) | ((uint32_t)(GetGValue(sc) * alpha / 255) << 8) | (uint32_t)(GetBValue(sc) * alpha / 255);
-    for (int i = 0; i < WINDOW_WIDTH * WINDOW_HEIGHT; i++) kpx[i] = kpx[i] ? v : 0; // shadow pixels become see-through shade
+    // Shadow pixels become see-through shade; a pixel on the shadow's rim gets half, so edges look soft, not stair-stepped.
+    uint32_t rim = ((v >> 1) & 0x7F7F7F7Fu);
+    for (int y = 0; y < WINDOW_HEIGHT; y++) {
+        uint32_t *row = kpx + y * WINDOW_WIDTH;
+        const uint32_t *up = y > 0 ? row - WINDOW_WIDTH : row, *dn = y < WINDOW_HEIGHT - 1 ? row + WINDOW_WIDTH : row;
+        for (int x = 0; x < WINDOW_WIDTH; x++) {
+            if (!row[x]) continue;
+            int inside = up[x] && dn[x] && (x == 0 || row[x - 1]) && (x == WINDOW_WIDTH - 1 || row[x + 1]);
+            row[x] = inside ? v : rim;
+        }
+    }
     BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
     AlphaBlend(hdc, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, layer, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, bf);
 }

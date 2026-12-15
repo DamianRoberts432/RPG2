@@ -937,11 +937,11 @@ void DrawZeldaStyleVillager(HDC hdc, int sx, int sy, int npc_index, fx scale) {
     if (village_dwarves) scale = FxMul(scale, FX(0.85)); // dwarf holds: short, stocky and bearded
     if (village_elves) scale = FxMul(scale, FX(1.08)); // elves: a little taller
 #define VS(v) FxTrunc((v) * scale)
-    static const COLORREF tunic_palette[] = { RGB(60, 150, 70), RGB(190, 90, 60), RGB(90, 110, 170), RGB(200, 170, 70) };
+    static const COLORREF tunic_palette[] = { RGB(78, 128, 72), RGB(166, 88, 62), RGB(86, 104, 146), RGB(182, 150, 80) }; // earthy, like the reference video
     static const COLORREF hair_palette[] = { RGB(80, 55, 35), RGB(230, 210, 120), RGB(40, 40, 45), RGB(150, 70, 40) };
     COLORREF tunic = tunic_palette[npc_index % 4];
     COLORREF hair = hair_palette[(npc_index + 1) % 4];
-    COLORREF skin = RGB(235, 195, 160);
+    COLORREF skin = RGB(226, 188, 152);
 
     // Two legs in dark trousers with little boots under the tunic.
     HBRUSH leg_b = CreateSolidBrush(RGB(70, 60, 55));
@@ -958,6 +958,12 @@ void DrawZeldaStyleVillager(HDC hdc, int sx, int sy, int npc_index, fx scale) {
     POINT body[] = { {sx - VS(6), sy + VS(6)}, {sx - VS(4), sy - VS(6)}, {sx + VS(4), sy - VS(6)}, {sx + VS(6), sy + VS(6)} };
     Polygon(hdc, body, 4);
     SelectObject(hdc, old); DeleteObject(tunic_b);
+    // Two-tone shading: the side away from the light is a shade darker, like Tunic's flat-lit figures.
+    HBRUSH shade_b = CreateSolidBrush(RGB(GetRValue(tunic) * 3 / 4, GetGValue(tunic) * 3 / 4, GetBValue(tunic) * 3 / 4));
+    HGDIOBJ old_shade = SelectObject(hdc, shade_b), old_pen = SelectObject(hdc, GetStockObject(NULL_PEN));
+    POINT half[] = { {sx + VS(1), sy - VS(6)}, {sx + VS(4), sy - VS(6)}, {sx + VS(6), sy + VS(6)}, {sx + VS(2), sy + VS(6)} };
+    Polygon(hdc, half, 4);
+    SelectObject(hdc, old_pen); SelectObject(hdc, old_shade); DeleteObject(shade_b);
 
     HBRUSH belt_b = CreateSolidBrush(RGB(90, 65, 40));
     RECT belt = { sx - VS(5), sy + VS(1), sx + VS(5), sy + VS(3) };
