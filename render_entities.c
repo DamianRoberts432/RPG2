@@ -222,7 +222,7 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
     }
     
     if (!spr) {
-    int body_sy = sy; sy -= FxTrunc(3 * scale); // the head sits up on a neck, not sunk into the shoulders
+    int body_sy = sy; sy -= FxTrunc((HeroBracing() ? 1 : 3) * scale); // the head sits up on a neck, not sunk into the shoulders
     if (selected_race == RACE_GNOME && !head_wear) {
         HBRUSH gnome_hat = CreateSolidBrush(RGB(220, 40, 40)); HGDIOBJ prev_hat = SelectObject(hdc, gnome_hat);
         POINT cap[] = {{sx, sy - FxTrunc(32 * scale)}, {sx + FxTrunc(7 * scale), sy + FxTrunc(4 * scale)}, {sx - FxTrunc(7 * scale), sy + FxTrunc(4 * scale)}};
@@ -252,7 +252,9 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
             if (profile && eside != side) continue;
             int ex = sx + eside * HS(2);
             SelectObject(hdc, halo); Ellipse(hdc, ex - ew - 1, ey - ew - 1, ex + ew + 2, ey + ew + 2);
-            SelectObject(hdc, eyes); Ellipse(hdc, ex - ew + 1, ey - ew + 1, ex + ew, ey + ew);
+            SelectObject(hdc, eyes);
+            if (HeroBracing()) { RECT shut = { ex - ew, ey, ex + ew + 1, ey + 1 }; FillRect(hdc, &shut, eyes); } // eyes screwed shut
+            else Ellipse(hdc, ex - ew + 1, ey - ew + 1, ex + ew, ey + ew);
         }
         if (trim != CLOTH_UNKNOWN) { // trimmed edge round the face opening
             HPEN tp = CreatePen(PS_SOLID, trim_w, trim); SelectObject(hdc, tp); SelectObject(hdc, GetStockObject(NULL_BRUSH));
@@ -314,7 +316,9 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
             for (int eside = -1; eside <= 1; eside += 2) {
                 if (profile && eside != side) continue;
                 int ex = fc + eside * FxTrunc((profile ? 2 : 2) * scale);
-                RECT er = { ex - ew + 1, ey - ew + 1, ex + ew + 1, ey + ew + 1 }; FillRect(hdc, &er, eye_b);
+                RECT er = { ex - ew + 1, ey - ew + 1, ex + ew + 1, ey + ew + 1 };
+                if (HeroBracing()) { er.left = ex - ew; er.right = ex + ew + 2; er.top = ey; er.bottom = ey + 1; } // eyes screwed shut
+                FillRect(hdc, &er, eye_b);
             }
             if (profile) { // a nose past the eye
                 HBRUSH nose = CreateSolidBrush(selected_race == RACE_DWARF ? RGB(225, 180, 145) : RGB(235, 200, 165)); SelectObject(hdc, nose);

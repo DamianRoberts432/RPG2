@@ -79,7 +79,7 @@ void TriggerMonsterRespawn(void) {
         strcpy(arpg_action_log, "A BOUNTY HUNTER has tracked you down! Pay your fine to a town guard to call them off.");
     }
     if (active_monster == MONSTER_ZOMBIE && !in_cave) ZombieRisesFromWater();
-    static const fx base_hearts[] = { FxI(7), FxI(7), FxI(10), FxI(6), FxI(8), FxI(9), FxI(9), FxI(8), FxI(8) }; // early monsters take 3-5 Short Sword hits
+    static const fx base_hearts[] = { FxI(9), FxI(9), FxI(10), FxI(8), FxI(9), FxI(9), FxI(9), FxI(8), FxI(8) }; // starter monsters take 7-10 Rusty/Short Sword hits, combo included
     enemy_hearts = base_hearts[active_monster] + (is_night ? FX(0.5) : FxI(0));
     if (bounty_hunter_active) enemy_hearts = FxI(6);
     if (IS_MYTHIC_MONSTER(active_monster)) {
@@ -893,4 +893,9 @@ void DrawSlash(HDC hdc, int sx, int sy) {
     SlashPoint(a0, t, FxI(28), sx, cy, &tx, &ty);
     if (melee_combo_step == 2) { hx = tx - FxTrunc(FxCos(a0) * 21); hy = ty - FxTrunc(FxMul(FxSin(a0), FX(0.6)) * 21); }
     DrawIronSword(hdc, hx, hy, tx, ty);
+}
+// The middle of a swing, as the blade lands: the hero screws their eyes shut and ducks into it.
+int HeroBracing(void) {
+    int done = sword_swipe_len - sword_swipe_frame;
+    return sword_swipe_frame > 0 && done * 20 >= sword_swipe_len * 8 && done * 20 <= sword_swipe_len * 15;
 }

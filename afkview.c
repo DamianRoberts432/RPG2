@@ -859,7 +859,7 @@ static void BeastMesh(fx x, fx y, int type, int idx, fx swing) {
     DWORD now = GetTickCount();
     COLORREF black = RGB(12, 10, 10);
     if (type == MONSTER_YETI || type == MONSTER_BIGFOOT) {
-        fx S = FX(1.9), st = FxMul(FxMul(FxSin(Tk(now, 220) + FxI(idx)), FX(0.05)), S);
+        fx S = type == MONSTER_BIGFOOT ? FX(1.615) : FX(1.9), st = FxMul(FxMul(FxSin(Tk(now, 220) + FxI(idx)), FX(0.05)), S); // Bigfoot 15% under the Yeti
         COLORREF fur = type == MONSTER_YETI ? RGB(232, 238, 246) : RGB(105, 70, 40), face = type == MONSTER_YETI ? RGB(120, 140, 165) : RGB(160, 120, 85);
         FireShadows(x, y, FxMul(FX(1.2), S));
         for (int side = -1; side <= 1; side += 2) // heavy rounded legs whose knees fold as they stomp
