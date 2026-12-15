@@ -168,6 +168,7 @@ int MenuTabStep(int cur, int dir);
 extern fx facing_x, facing_y;
 void SetHeroFacing8(fx dx, fx dy);
 void DrawSlash(HDC hdc, int sx, int sy);
+int HeroBracing(void);
 void AdvMapDot(HDC hdc, int town_key, int cx, int cy, int cs);
 void AskForWork(int npc_type);
 int AdvAskForWork(int npc_type);
