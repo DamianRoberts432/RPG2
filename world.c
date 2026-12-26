@@ -375,8 +375,11 @@ int TryGearSwing(void) {
 }
 void UpdateGearSwing(void) {
     if (swing_frame <= 0) return;
+    int t = SWING_TICKS - swing_frame; // where the swing left the hero last tick
+    fx ex = swing_x0 + (swing_x1 - swing_x0) / SWING_TICKS * t, ey = swing_y0 + (swing_y1 - swing_y0) / SWING_TICKS * t;
+    if (abs(player_x - ex) > FxI(2) || abs(player_y - ey) > FxI(2)) { swing_frame = 0; return; } // moved elsewhere (new screen, rescue): drop the swing
     swing_frame--;
-    int t = SWING_TICKS - swing_frame;
+    t = SWING_TICKS - swing_frame;
     player_x = swing_x0 + (swing_x1 - swing_x0) / SWING_TICKS * t;
     player_y = swing_y0 + (swing_y1 - swing_y0) / SWING_TICKS * t;
     if (!swing_frame) { player_x = swing_x1; player_y = swing_y1; }
