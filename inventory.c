@@ -541,7 +541,7 @@ int IsWorkTool(const char *name) {
     return 0;
 }
 
-// Two items that make something new: select one in the inventory and press 5.
+// Two items that make something new: select one in the inventory and press 7 (R3).
 void CombineSelectedItem(void) {
     static const char *const recipe[][3] = { { "Rope", "Grappling Hook", "Climbing Gear" } };
     if (player_item_count <= 0) return;

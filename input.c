@@ -137,6 +137,7 @@ void ProcessGamepadInput(void) {
                 if (buttons & XINPUT_GAMEPAD_A) { HandleInventoryPrimaryAction(); last_tab_gp = GetTickCount(); }
                 if (buttons & XINPUT_GAMEPAD_X) { DropSelectedItem(); last_tab_gp = GetTickCount(); }
                 if (buttons & XINPUT_GAMEPAD_LEFT_THUMB) { SortInventory(); last_tab_gp = GetTickCount(); }
+                if (buttons & XINPUT_GAMEPAD_RIGHT_THUMB) { CombineSelectedItem(); last_tab_gp = GetTickCount(); }
             }
         }
 
@@ -359,7 +360,7 @@ void ProcessGamepadInput(void) {
             if (GetAsyncKeyState('1') & 0x8000) { HandleInventoryPrimaryAction(); last_tab_kb = GetTickCount(); }
             if (GetAsyncKeyState('3') & 0x8000) { HandleMenuLightFire(); last_tab_kb = GetTickCount(); }
             if (GetAsyncKeyState('4') & 0x8000) { DropSelectedItem(); last_tab_kb = GetTickCount(); }
-            if (GetAsyncKeyState('5') & 0x8000) { CombineSelectedItem(); last_tab_kb = GetTickCount(); }
+            if (GetAsyncKeyState('7') & 0x8000) { CombineSelectedItem(); last_tab_kb = GetTickCount(); }
             if (GetAsyncKeyState('5') & 0x8000) { SortInventory(); last_tab_kb = GetTickCount(); }
             if (GetAsyncKeyState('6') & 0x8000) { BuildChest(); last_tab_kb = GetTickCount(); }
         } else if (current_menu_tab == 2) {
