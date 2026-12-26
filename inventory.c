@@ -572,10 +572,17 @@ static int ToolModeCount(const char *t) {
     if (!strcmp(t, "Hoe")) { int n = 1; while (n < 16 && FarmCarriedSeed(n - 1, NULL)) n++; return n; }
     return 1;
 }
+// Clamps the mode to the tool and points the Hoe's seed choice at the seeds the mode names.
+void SyncToolMode(void) {
+    const char *t = EquippedWorkTool();
+    if (t && tool_mode >= ToolModeCount(t)) tool_mode = 0;
+    farm_seed_pick = -1;
+    if (t && !strcmp(t, "Hoe") && tool_mode > 0) FarmCarriedSeed(tool_mode - 1, &farm_seed_pick);
+}
 void ToolModeText(char *buf, int n) {
     const char *t = EquippedWorkTool();
     if (!t) { snprintf(buf, n, "No tool"); return; }
-    if (tool_mode >= ToolModeCount(t)) tool_mode = 0;
+    SyncToolMode();
     const char *m = "Use";
     if (!strcmp(t, "Pickaxe")) m = "Mine";
     else if (!strcmp(t, "Axe")) m = "Chop";
@@ -591,8 +598,7 @@ void CycleToolMode(void) {
     const char *t = EquippedWorkTool();
     if (!t) { strcpy(arpg_action_log, "MODE: Equip a tool first."); return; }
     tool_mode = (tool_mode + 1) % ToolModeCount(t);
-    farm_seed_pick = -1;
-    if (!strcmp(t, "Hoe") && tool_mode > 0) FarmCarriedSeed(tool_mode - 1, &farm_seed_pick);
+    SyncToolMode();
     char m[64]; ToolModeText(m, sizeof(m));
     snprintf(arpg_action_log, sizeof(arpg_action_log), "MODE: %s", m);
 }

@@ -39,6 +39,7 @@ int ToolEquipped(const char *name);
 void CombineSelectedItem(void);
 extern int tool_mode;
 const char *EquippedWorkTool(void);
+void SyncToolMode(void);
 void ToolModeText(char *buf, int n);
 void CycleToolMode(void);
 int CartDeployed(void);

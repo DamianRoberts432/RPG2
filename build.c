@@ -196,6 +196,7 @@ int BuildModeInteract(void) {
         strcpy(arpg_action_log, a.action == BA_DIG ? "BUILD: Dug a stretch of dirt path. Walk it or the grass takes it back." : "BUILD: Filled the path back in with turf.");
         return 1;
     case BA_TILL:
+        SyncToolMode();
         if (TryFarmPlot(a.c, a.r)) return 1;
         if (tool_mode > 0) strcpy(arpg_action_log, "FARM: Plant mode only sows tilled plots. Press G until Till to till new ground.");
         else if (!TryTillGround(a.c, a.r)) strcpy(arpg_action_log, "FARM: Only ground near your house or a village home can be tilled.");
