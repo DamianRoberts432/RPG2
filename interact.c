@@ -130,6 +130,7 @@ void HandleContextInteract(void) {
     else if (player_facing == FACE_DOWN) fy += 1;
     else if (player_facing == FACE_LEFT) fpx -= 1;
     else if (player_facing == FACE_RIGHT) fpx += 1;
+    SyncToolMode();
     if (!in_cave && (TryFarmPlot(FxTrunc(player_x + facing_x), FxTrunc(player_y + facing_y)) || TryFarmPlot(fpx, fy) || TryFarmPlot(px, py))) return;
 
     int target_x = -1, target_y = -1;
