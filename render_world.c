@@ -1364,7 +1364,7 @@ void DrawCanopyShadows(HDC hdc) {
 fx DoorwayCamera(void) {
     static fx amt = FxI(0);
     static fx last_x, last_y; static DWORD still_since;
-    fx target = FxI(0), hover = FxI(0);
+    fx target = FxI(0), hover = FxI(0), side = FxI(0);
     DWORD now = GetTickCount();
     if (player_x != last_x || player_y != last_y) { still_since = now; last_x = player_x; last_y = player_y; }
     // A camera the player picked (Middle, Close or 1st person) overrides every zone camera.
@@ -1373,6 +1373,9 @@ fx DoorwayCamera(void) {
         if (BridgeAt(hc, hr) || BridgeAt(ac, ar)) { // crossing a bridge: in close behind the party
             target = FX(0.8);
             if (BridgeAt(hc, hr) && now - still_since > 1500) hover = FxI(1); // stopped on it: a fairy's view over the shoulder
+        }
+        if (swing_frame > 0 || (ToolEquipped("Climbing Gear") && (IsCliffTile(ac, ar) || IsCliffTile(hc, hr)))) { // cliff work: side-on to the rock face
+            side = FxI(1); if (target < FX(0.5)) target = FX(0.5);
         }
         if (current_biome == BIOME_FOREST) { // under the edge of a big canopy
             int trees = 0;
@@ -1387,10 +1390,15 @@ fx DoorwayCamera(void) {
         }
         if (d < FX(2.6) && FxI(1) - FxDiv(d, FX(2.6)) > target) target = FxI(1) - FxDiv(d, FX(2.6));
     }
-    static fx hov = FxI(0);
+    static fx hov = FxI(0), sid = FxI(0);
     hov += FxMul(hover - hov, FX(0.03));
+    sid += FxMul(side - sid, FX(0.05));
     amt += FxMul(target - amt, target > amt ? FX(0.06) : FX(0.2)); // a slow sweep in, a quicker ease back out
-    if (amt < FX(0.002) && hov < FX(0.01)) { amt = FxI(0); return FxI(0); }
+    if (amt < FX(0.002) && hov < FX(0.01) && sid < FX(0.01)) { amt = FxI(0); return FxI(0); }
+    if (sid > FX(0.01)) { // quasi-platforming: pan sideways so the view runs along the sheer cliff face
+        cam_x -= FxTrunc(FxMul(FxMul((facing_x + facing_y) * (TILE_WIDTH / 2), FX(1.4)), sid));
+        cam_y -= FxTrunc(FxMul(FxMul((facing_y - facing_x) * (TILE_HEIGHT / 2), FX(1.4)), sid));
+    }
     fx s = FxMul(FxMul(amt, amt), FxI(3) - 2 * amt);
     // the view comes right round behind the hero, so the gate towers over them as they walk under it
     cam_x -= FxTrunc(FxMul(FxMul((facing_x - facing_y) * (TILE_WIDTH / 2), FX(1.7)), s));

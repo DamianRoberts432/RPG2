@@ -124,15 +124,17 @@ static void Aim(BuildAim *a) {
                VISUAL_MAP[a->r][a->c] == 0 && !BridgeAt(a->c, a->r);
     if (shovel) {
         if (!open) { strcpy(a->text, "dig on open ground"); return; }
-        AimTile(a, a->c, a->r); a->ok = 1;
-        a->action = FootpathAt(a->c, a->r) ? BA_FILL : BA_DIG;
-        strcpy(a->text, a->action == BA_FILL ? "fill in the path" : "dig a dirt path");
+        AimTile(a, a->c, a->r);
+        a->action = tool_mode ? BA_FILL : BA_DIG;
+        a->ok = (a->action == BA_FILL) == (FootpathAt(a->c, a->r) != 0);
+        strcpy(a->text, a->action == BA_FILL ? (a->ok ? "fill in the path" : "no path here to fill (G: Dig mode)") : (a->ok ? "dig a dirt path" : "already a path (G: Fill mode)"));
         return;
     }
     if (!strcmp(tool, "Hoe")) {
         if (!open) { strcpy(a->text, "till open ground near a home"); return; }
         AimTile(a, a->c, a->r); a->ok = 1; a->action = BA_TILL;
-        strcpy(a->text, "till a farm plot near a home");
+        if (tool_mode > 0) snprintf(a->text, sizeof(a->text), "plant %s on a tilled plot (G: next seeds)", FarmCarriedSeed(tool_mode - 1, NULL));
+        else strcpy(a->text, "till a farm plot near a home (G: pick seeds)");
         return;
     }
     snprintf(a->text, sizeof(a->text), "the %s works as usual", tool);
@@ -188,12 +190,16 @@ int BuildModeInteract(void) {
         if (!HomeBuildInteract()) strcpy(arpg_action_log, "BUILD: No room for a house here. Try open ground away from villages and castles.");
         return 1;
     case BA_DIG: case BA_FILL:
+        if (!a.ok) { snprintf(arpg_action_log, sizeof(arpg_action_log), "BUILD: %s.", a.text); return 1; }
         if (!ToolTire(TOOL_DIG_STAMINA)) return 1;
         SetFootpath(a.c, a.r, a.action == BA_DIG);
         strcpy(arpg_action_log, a.action == BA_DIG ? "BUILD: Dug a stretch of dirt path. Walk it or the grass takes it back." : "BUILD: Filled the path back in with turf.");
         return 1;
     case BA_TILL:
-        if (!TryFarmPlot(a.c, a.r) && !TryTillGround(a.c, a.r)) strcpy(arpg_action_log, "FARM: Only ground near your house or a village home can be tilled.");
+        SyncToolMode();
+        if (TryFarmPlot(a.c, a.r)) return 1;
+        if (tool_mode > 0) strcpy(arpg_action_log, "FARM: Plant mode only sows tilled plots. Press G until Till to till new ground.");
+        else if (!TryTillGround(a.c, a.r)) strcpy(arpg_action_log, "FARM: Only ground near your house or a village home can be tilled.");
         return 1;
     }
     const char *t = HeldTool();
@@ -224,7 +230,8 @@ void DrawBuildBanner(HDC hdc) {
     BuildAim a; Aim(&a);
     const char *t = HeldTool();
     char line[200];
-    snprintf(line, sizeof(line), "BUILD MODE  |  %s: %s  |  B to leave", t ? t : "No tool", a.text);
+    char m[64]; ToolModeText(m, sizeof(m));
+    snprintf(line, sizeof(line), "BUILD MODE  |  %s: %s  |  G mode, B to leave", t ? m : "No tool", a.text);
     int w = 720, x = WINDOW_WIDTH / 2 - w / 2, y = 112;
     FillRectAlpha(hdc, x, y, w, 26, RGB(18, 22, 30), 200);
     SetBkMode(hdc, TRANSPARENT);

@@ -22,6 +22,13 @@ static const Crop crops[] = {
 };
 #define CROP_N (int)(sizeof crops / sizeof crops[0])
 
+int farm_seed_pick = -1; // crop the Hoe's Plant mode chose, -1 = the first seeds you carry
+// k-th seed type you carry (0-based), or NULL; its crop index goes in *crop.
+const char *FarmCarriedSeed(int k, int *crop) {
+    for (int i = 0; i < CROP_N; i++) if (GetMaterialCount(crops[i].seed) > 0 && k-- == 0) { if (crop) *crop = i; return crops[i].seed; }
+    return NULL;
+}
+
 int CropHeal(const char *name) {
     for (int i = 0; i < CROP_N; i++) if (!strcmp(name, crops[i].crop)) return crops[i].heal;
     return 0;
@@ -58,7 +65,7 @@ int TryFarmPlot(int x, int y) {
     if (!p) return 0;
     int stage = PlotStage(p);
     if (stage == 0) {
-        int pick = -1;
+        int pick = farm_seed_pick >= 0 && farm_seed_pick < CROP_N && GetMaterialCount(crops[farm_seed_pick].seed) > 0 ? farm_seed_pick : -1;
         for (int i = 0; i < CROP_N && pick < 0; i++) if (GetMaterialCount(crops[i].seed) > 0) pick = i;
         if (pick >= 0) ConsumeMaterialFromInventory(crops[pick].seed, 1);
         else if (!ConsumeMaterialFromInventory("Seeds", 1)) { strcpy(arpg_action_log, "FARM: Tilled soil. Buy seeds at the merchant (turnip, carrot, potato, cabbage, wheat, or apple, pear, peach, orange, lemon and pecan trees)."); return 1; }

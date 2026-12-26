@@ -345,12 +345,53 @@ int IsCliffTile(int c, int r) { return c >= 0 && r >= 0 && c < MAP_SIZE && r < M
 
 // X facing a cliff: with a Rope and a Grappling Hook the hero climbs onto the
 // mountain screen above, for a big bite of stamina.
+// Climbing Gear in Swing mode: X facing a cliff, chasm or water hooks a ledge
+// up to 5 tiles ahead and swings the hero across in a short arc.
+#define SWING_TICKS 18
+int swing_frame = 0;
+static fx swing_x0, swing_y0, swing_x1, swing_y1;
+int TryGearSwing(void) {
+    if (!ToolEquipped("Climbing Gear") || tool_mode != 1 || swing_frame > 0) return 0;
+    int dx = facing_x > FX(0.3) ? 1 : facing_x < -FX(0.3) ? -1 : 0, dy = facing_y > FX(0.3) ? 1 : facing_y < -FX(0.3) ? -1 : 0;
+    int c0 = FxTrunc(player_x), r0 = FxTrunc(player_y);
+    if ((!dx && !dy) || PlayerCanStandAt(FxI(c0 + dx) + FX(0.5), FxI(r0 + dy) + FX(0.5))) return 0; // open ground: talk, enter, etc. as usual
+    for (int k = 2; k <= 5; k++) {
+        int c = c0 + dx * k, r = r0 + dy * k;
+        if (c < 1 || r < 1 || c >= MAP_SIZE - 1 || r >= MAP_SIZE - 1) break;
+        if (!PlayerCanStandAt(FxI(c) + FX(0.5), FxI(r) + FX(0.5))) continue;
+        fx cost = FxMul(max_stamina, FX(0.2));
+        if (player_stamina < cost) { strcpy(arpg_action_log, "SWING: Too winded to swing. Catch your breath first."); return 1; }
+        player_stamina -= cost;
+        swing_x0 = player_x; swing_y0 = player_y; swing_x1 = FxI(c) + FX(0.5); swing_y1 = FxI(r) + FX(0.5);
+        swing_frame = SWING_TICKS;
+        sprintf(arpg_action_log, "SWING: The hook bites and you swing %d tiles across!", k);
+        return 1;
+    }
+    strcpy(arpg_action_log, "SWING: No ledge within reach. The rope only stretches 5 tiles.");
+    return 1;
+}
+void UpdateGearSwing(void) {
+    if (swing_frame <= 0) return;
+    int t = SWING_TICKS - swing_frame; // where the swing left the hero last tick
+    fx ex = swing_x0 + (swing_x1 - swing_x0) / SWING_TICKS * t, ey = swing_y0 + (swing_y1 - swing_y0) / SWING_TICKS * t;
+    if (abs(player_x - ex) > FxI(2) || abs(player_y - ey) > FxI(2)) { swing_frame = 0; return; } // moved elsewhere (new screen, rescue): drop the swing
+    swing_frame--;
+    t = SWING_TICKS - swing_frame;
+    player_x = swing_x0 + (swing_x1 - swing_x0) / SWING_TICKS * t;
+    player_y = swing_y0 + (swing_y1 - swing_y0) / SWING_TICKS * t;
+    if (!swing_frame) { player_x = swing_x1; player_y = swing_y1; }
+}
+// Pixels the hero rises mid-swing, and where the hook bit (the middle of the arc).
+int GearSwingLift(void) { int t = SWING_TICKS - swing_frame; return swing_frame > 0 ? 4 * t * (SWING_TICKS - t) * 22 / (SWING_TICKS * SWING_TICKS) : 0; }
+void GearSwingAnchor(fx *x, fx *y) { *x = (swing_x0 + swing_x1) / 2; *y = (swing_y0 + swing_y1) / 2; }
+
 int TryClimbCliff(void) {
     int c = FxTrunc(player_x + facing_x), r = FxTrunc(player_y + facing_y);
     if (!IsCliffTile(c, r)) return 0;
     int side = CliffSide(c, r), dx = side == 2 ? 1 : side == 8 ? -1 : 0, dy = side == 4 ? 1 : side == 1 ? -1 : 0;
     fx cost = FxMul(max_stamina, FX(0.35));
     if (ToolEquipped("Pickaxe")) return 0; // pickaxe in hand: mine, never climb
+    if (ToolEquipped("Climbing Gear") && tool_mode == 1) return 0; // Swing mode handles it
     if (!ToolEquipped("Climbing Gear")) { // just a hint: X still chops, mines or talks
         if (HasInventoryItem("Climbing Gear")) { strcpy(arpg_action_log, "CLIFF: Equip the Climbing Gear in the inventory to climb."); return 0; }
         if (HasInventoryItem("Rope") && HasInventoryItem("Grappling Hook")) { strcpy(arpg_action_log, "CLIFF: Combine the Rope and the Grappling Hook in the inventory (select one, press 7 or R3) into Climbing Gear, then equip it."); return 0; }

@@ -559,6 +559,50 @@ void CombineSelectedItem(void) {
     strcpy(arpg_action_log, "COMBINE: That doesn't combine with anything you carry.");
 }
 
+// Each tool has modes; G (or Back + Y on a pad) cycles them. The Hoe's modes
+// after Till are the seed types you carry, so you choose exactly what to plant.
+int tool_mode = 0;
+const char *EquippedWorkTool(void) {
+    for (int i = 0; i < player_item_count; i++)
+        if (player_inventory[i].is_equipped && player_inventory[i].quantity > 0 && IsWorkTool(player_inventory[i].name)) return player_inventory[i].name;
+    return NULL;
+}
+static int ToolModeCount(const char *t) {
+    if (!strcmp(t, "Shovel") || !strcmp(t, "Climbing Gear")) return 2;
+    if (!strcmp(t, "Hoe")) { int n = 1; while (n < 16 && FarmCarriedSeed(n - 1, NULL)) n++; return n; }
+    return 1;
+}
+// Clamps the mode to the tool and points the Hoe's seed choice at the seeds the mode names.
+void SyncToolMode(void) {
+    const char *t = EquippedWorkTool();
+    if (t && tool_mode >= ToolModeCount(t)) tool_mode = 0;
+    farm_seed_pick = -1;
+    if (t && !strcmp(t, "Hoe") && tool_mode > 0) FarmCarriedSeed(tool_mode - 1, &farm_seed_pick);
+}
+void ToolModeText(char *buf, int n) {
+    const char *t = EquippedWorkTool();
+    if (!t) { snprintf(buf, n, "No tool"); return; }
+    SyncToolMode();
+    const char *m = "Use";
+    if (!strcmp(t, "Pickaxe")) m = "Mine";
+    else if (!strcmp(t, "Axe")) m = "Chop";
+    else if (!strcmp(t, "Fishing Pole")) m = "Cast";
+    else if (!strcmp(t, "Hammer")) m = "Build";
+    else if (!strcmp(t, "Shovel")) m = tool_mode ? "Fill path" : "Dig path";
+    else if (!strcmp(t, "Climbing Gear")) m = tool_mode ? "Swing" : "Climb";
+    else if (!strcmp(t, "Hoe") && tool_mode > 0) { snprintf(buf, n, "Hoe: Plant %s", FarmCarriedSeed(tool_mode - 1, NULL)); return; }
+    else if (!strcmp(t, "Hoe")) m = "Till";
+    snprintf(buf, n, "%s: %s", t, m);
+}
+void CycleToolMode(void) {
+    const char *t = EquippedWorkTool();
+    if (!t) { strcpy(arpg_action_log, "MODE: Equip a tool first."); return; }
+    tool_mode = (tool_mode + 1) % ToolModeCount(t);
+    SyncToolMode();
+    char m[64]; ToolModeText(m, sizeof(m));
+    snprintf(arpg_action_log, sizeof(arpg_action_log), "MODE: %s", m);
+}
+
 int ToolEquipped(const char *name) {
     for (int i = 0; i < player_item_count; i++)
         if (player_inventory[i].is_equipped && player_inventory[i].quantity > 0 && !strcmp(player_inventory[i].name, name)) return 1;

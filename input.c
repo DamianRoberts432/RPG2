@@ -405,6 +405,10 @@ void ProcessGamepadInput(void) {
         int b_down_kb = (GetAsyncKeyState('B') & 0x8000) != 0;
         if (b_down_kb && !b_key_was_down && !is_menu_open && !vendor_menu_open) ToggleBuildMode();
         b_key_was_down = b_down_kb;
+        static int g_key_was_down = 0;
+        int g_down_kb = (GetAsyncKeyState('G') & 0x8000) != 0;
+        if (g_down_kb && !g_key_was_down && !is_menu_open && !vendor_menu_open) CycleToolMode();
+        g_key_was_down = g_down_kb;
 
         static DWORD last_vendor_kb = 0;
         int shopping_kb = vendor_menu_open && IsNearMerchant();

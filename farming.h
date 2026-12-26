@@ -9,6 +9,8 @@ extern FarmPlot farm_plots[MAX_FARM_PLOTS];
 
 int GameDayOfYear(void);
 int TryFarmPlot(int x, int y);
+extern int farm_seed_pick;
+const char *FarmCarriedSeed(int k, int *crop);
 int CropHeal(const char *name); // HP a crop or fruit restores, 0 if it isn't one
 int TryTillGround(int x, int y);
 void DrawFarmPlots(HDC hdc);

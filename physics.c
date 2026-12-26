@@ -105,6 +105,7 @@ void UpdateGamePhysics(void) {
     ExpireDroppedItems();
     UpdateIceSlide();
     UpdateTreeChop();
+    UpdateGearSwing();
     UpdateDebrisTwigs();
     if (is_running) {
         stamina_rest_timer = 0;

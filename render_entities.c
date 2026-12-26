@@ -424,6 +424,13 @@ static void DrawHeroCart(HDC hdc, int cx, int cy, int hx, int hy) {
 void DrawHeroAsset(HDC hdc) {
     int sx, sy; GetIsoCoords(player_x, player_y, &sx, &sy);
     if (hero_hop_frame > 0) sy -= FxTrunc(HeroHopHeight()); // hop arc (double jump climbs higher)
+    if (swing_frame > 0) { // swinging on the Climbing Gear: rise in an arc, the rope taut to the hook above
+        sy -= GearSwingLift();
+        fx ax, ay; int hx, hy; GearSwingAnchor(&ax, &ay); GetIsoCoords(ax, ay, &hx, &hy);
+        HPEN rp = CreatePen(PS_SOLID, 1, RGB(190, 170, 120)); HGDIOBJ orp = SelectObject(hdc, rp);
+        MoveToEx(hdc, sx, sy - 6, NULL); LineTo(hdc, hx, hy - 70);
+        SelectObject(hdc, orp); DeleteObject(rp);
+    }
     int afloat = HeroAfloat(), mounted = HeroMounted();
     if (afloat) DrawHeroBoat(hdc, sx, sy + 14); // the hull sits under the hero's feet
     // A deployed (equipped) Wood Cart rolls one tile behind the hero.
