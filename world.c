@@ -411,6 +411,13 @@ static void CarveCave(int index) {
     cave_treasure_x = FxI(far_x); cave_treasure_y = FxI(far_y);
 }
 
+// A loose rock's spot: fixed per screen, so it is always the same rock.
+// Ruins and herds treat it as open ground and clear it, so it never moves them.
+int LooseRockAt(int c, int r) {
+    return (current_biome == BIOME_PRAIRIE || current_biome == BIOME_FOREST) && c >= 4 && r >= 4 && c < MAP_SIZE - 4 && r < MAP_SIZE - 4
+        && (unsigned)RainHash(current_screen_index * 7919 + r * MAP_SIZE + c) % 100u == 0;
+}
+
 void GenerateProceduralScreen(int index) {
     RememberLeavingScreen(index);
     srand((unsigned int)(0x51A7u + index * 313u));
@@ -468,13 +475,23 @@ void GenerateProceduralScreen(int index) {
     // the ones logged on the map.
     srand((unsigned int)(0x51A7u + index * 313u) ^ ((unsigned int)current_biome * 2654435761u));
 
+    int near_desert = 0, near_cold = 0;
+    for (int s = 0; s < 4; s++) {
+        int nx = grid_c + (s == 1) - (s == 3), ny = grid_r + (s == 2) - (s == 0);
+        if (nx < 0 || ny < 0 || nx >= META_GRID_SIZE || ny >= META_GRID_SIZE) continue;
+        int nb = WorldBiomeAt(nx, ny);
+        near_desert |= nb == BIOME_DESERT || nb == BIOME_OASIS; near_cold |= nb == BIOME_TUNDRA;
+    }
+    // Wastelands: now and then a forest or prairie beside desert or tundra is a small
+    // patch of dead trees on dry, sandy ground.
+    screen_wasteland = (current_biome == BIOME_FOREST || current_biome == BIOME_PRAIRIE) && (near_desert || near_cold) && (unsigned)RainHash(index * 31 + 7) % 3u == 0;
     for (int r = 0; r < MAP_SIZE; r++) {
         for (int c = 0; c < MAP_SIZE; c++) {
             VISUAL_MAP[r][c] = 0; int noise = rand() % 100;
 
             if (current_biome == BIOME_PRAIRIE) {
                 if (noise < 12) VISUAL_MAP[r][c] = 11;
-                else if (noise < 15) VISUAL_MAP[r][c] = 10;
+                else if (noise < 15) VISUAL_MAP[r][c] = near_desert || screen_wasteland ? 10 : 0; // sand only toward a desert
                 else if (noise < 18) VISUAL_MAP[r][c] = 2;
             } else if (current_biome == BIOME_GRASSLANDS) {
                 if (noise < 30) VISUAL_MAP[r][c] = 6;
@@ -497,6 +514,7 @@ void GenerateProceduralScreen(int index) {
                 if (grove ? noise < 30 : noise < 3) VISUAL_MAP[r][c] = 11;
                 else if (noise >= 90 && noise < 93) VISUAL_MAP[r][c] = 2;
                 else if (noise >= 93 && noise < 96) VISUAL_MAP[r][c] = 8;
+                else if (noise == 97 && screen_wasteland) VISUAL_MAP[r][c] = 10;
             } else if (current_biome == BIOME_DESERT) {
                 VISUAL_MAP[r][c] = 4;
                 if (noise < 6) VISUAL_MAP[r][c] = 7;
@@ -643,6 +661,10 @@ void GenerateProceduralScreen(int index) {
     SpawnScreenEnemies();
     if (in_cave && cave_is_hold) { for (int i = 0; i < MAX_ENEMIES; i++) enemies[i].hearts = FxI(0); enemy_hearts = FxI(0); } // the dwarves keep their hall clear
     if (AtSea()) { for (int i = 0; i < MAX_ENEMIES; i++) enemies[i].hearts = FxI(0); enemy_hearts = FxI(0); }
+    // The odd loose rock in prairies and mossy boulder in forests, to mine in a pinch.
+    // Placed before mined tiles and tilled soil are cleared again from memory.
+    for (int r = 4; r < MAP_SIZE - 4; r++) for (int c = 4; c < MAP_SIZE - 4; c++)
+        if (VISUAL_MAP[r][c] == 0 && LooseRockAt(c, r) && !VillageBlocksAt(c, r) && !HighwayAt(c, r) && !FootpathAt(c, r)) VISUAL_MAP[r][c] = 1;
     ApplyScreenMemory(index);
     TownGrowthOnEnter();
     CacheDiggersOnEnter();

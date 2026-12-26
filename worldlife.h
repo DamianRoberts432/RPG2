@@ -19,5 +19,5 @@ int WorldPropStage(int i); // repair stage 0..3 of a ruin
 int WorldBeastInfo(int i, fx *x, fx *y, int *kind, int *face);
 int WorldBridgeInfo(int i, int *row, int *c0, int *c1);
 enum { PROP_WELL, PROP_SHACK, PROP_CART };
-enum { BEAST_COW, BEAST_HORSE, BEAST_WOLF };
+enum { BEAST_COW, BEAST_HORSE, BEAST_WOLF, BEAST_FOX, BEAST_COYOTE }; // fox and coyote are palette swaps of the wolf
 #endif

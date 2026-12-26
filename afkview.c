@@ -128,7 +128,7 @@ static void GatherThings(void) {
         if (current_biome == BIOME_CASTLE) AddThing((merchant_x), (merchant_y), FX(0.0), FP_TENT, 0);
         int kind, face, row, c0, c1;
         for (int i = 0; WorldPropInfo(i, &qx, &qy, &kind); i++) AddThing(qx, qy, FX(0.0), FP_PROP, kind | WorldPropStage(i) << 4);
-        for (int i = 0; WorldBeastInfo(i, &qx, &qy, &kind, &face); i++) AddThing(qx, qy, FX(0.0), FP_BEAST, kind * 2 + (face > 0) + i * 8);
+        for (int i = 0; WorldBeastInfo(i, &qx, &qy, &kind, &face); i++) AddThing(qx, qy, FX(0.0), FP_BEAST, kind * 2 + (face > 0) + i * 16);
         for (int i = 0; WorldBridgeInfo(i, &row, &c0, &c1); i++)
             for (int c = c0 - 1; c <= c1 + 1; c++) AddThing(FxI(c) + FX(0.5), FxI(row) + FX(0.5), FX(0.0), FP_BRIDGE, c == c0 - 1 || c == c1 + 1);
     }
@@ -1065,7 +1065,7 @@ static void TreeMesh(const FpThing *t) {
     if (IsBigTree(s)) { h = FxMul(h, FX(1.9)); W = FX(1.6); } // old giants: their crowns close over part of the sky
     Prism(x, y, FX(0.0), FxMul(FX(0.46), h), FxMul(FX(0.09), W), FxMul(FX(0.075), W), 5, rot, RGB(110, 75, 45));
     if (IsWillowTree(s)) { // weeping willow, as in play: a low wide dome, open underneath like hanging strands
-        COLORREF leaf = snow ? RGB(200, 208, 214) : current_season == SEASON_WINTER ? RGB(120, 104, 78) : RGB(85, 135, 55);
+        COLORREF leaf = snow ? RGB(200, 208, 214) : current_season == SEASON_WINTER ? RGB(120, 104, 78) : RGB(128, 180, 88);
         fx cz[5] = { FxMul(FX(0.12), h), FxMul(FX(0.55), h), FxMul(FX(0.95), h), FxMul(FX(1.15), h), FxMul(FX(1.25), h) };
         fx cr[5] = { FxMul(FX(0.66), W), FxMul(FX(0.72), W), FxMul(FX(0.6), W), FxMul(FX(0.34), W), FX(0.0) };
         Lathe(x, y, cz, cr, 5, 8, rot, 0, 1, leaf);
@@ -1261,14 +1261,15 @@ static void DetailMesh(const FpThing *t) {
             OBox(x, y, FX(0.0), FxI(s) * 3 / 10, FX(0.36), FX(0.4), FX(0.5), FX(0.025), rail);
         }
     } else if (t->kind == FP_BEAST) { // cattle, wild horses and wolves, facing along x
-        int kind = (t->seed >> 1) & 3, i = t->seed >> 3;
+        int kind = (t->seed >> 1) & 7, i = t->seed >> 4, fox = kind == BEAST_FOX, coy = kind == BEAST_COYOTE;
+        if (fox || coy) kind = BEAST_WOLF; // the same canine shape, its own palette
         { fx s = t->seed & 1 ? FX(0.7071) : -FX(0.7071); hcos = s; hsin = -s; } // screen-right is world (1, -1)
         fx leg = kind == BEAST_HORSE ? FX(0.45) : kind == BEAST_COW ? FX(0.3) : FX(0.22);
         fx bl = kind == BEAST_WOLF ? FX(0.32) : FX(0.42), bw = kind == BEAST_WOLF ? FX(0.1) : FX(0.17);
         fx top = leg + (kind == BEAST_HORSE ? FX(0.32) : kind == BEAST_COW ? FX(0.32) : FX(0.2));
         static const COLORREF horse[3] = { RGB(120, 76, 42), RGB(165, 95, 50), RGB(150, 145, 140) };
-        COLORREF hide = kind == BEAST_COW ? RGB(238, 234, 226) : kind == BEAST_HORSE ? horse[i % 3] : RGB(118, 118, 124);
-        COLORREF dark = kind == BEAST_COW ? RGB(30, 28, 26) : kind == BEAST_HORSE ? RGB(45, 32, 22) : RGB(60, 60, 66);
+        COLORREF hide = kind == BEAST_COW ? RGB(238, 234, 226) : kind == BEAST_HORSE ? horse[i % 3] : fox ? RGB(168, 94, 50) : coy ? RGB(146, 132, 108) : RGB(118, 118, 124);
+        COLORREF dark = kind == BEAST_COW ? RGB(30, 28, 26) : kind == BEAST_HORSE ? RGB(45, 32, 22) : fox ? RGB(64, 40, 30) : coy ? RGB(86, 74, 60) : RGB(60, 60, 66);
         fx swing = FxMul(FX(0.04), FxSin(Tk(now, 120) + FxI(i)));
         if (kind == BEAST_COW) { // a deep barrel body on hide-coloured legs, patches on both flanks, a lowered head with muzzle and horns
             fx cb = FX(0.21), ct = leg + FX(0.3), hz = ct - FX(0.02);
@@ -1306,9 +1307,10 @@ static void DetailMesh(const FpThing *t) {
         } else {
             fx hz = kind == BEAST_COW ? top - FX(0.05) : top - FX(0.02);
             OBox(x, y, bl + FX(0.1), FX(0.0), hz - FX(0.18), hz, FX(0.12), bw * 3 / 4, hide);
-            SideEyes(x, y, bl + FX(0.16), bw * 3 / 4, hz - FX(0.06), FX(0.02), kind == BEAST_WOLF ? RGB(230, 180, 40) : dark);
+            SideEyes(x, y, bl + FX(0.16), bw * 3 / 4, hz - FX(0.06), kind == BEAST_WOLF ? FX(0.013) : FX(0.02), fox ? RGB(52, 36, 24) : coy ? RGB(186, 150, 70) : kind == BEAST_WOLF ? RGB(230, 180, 40) : dark);
             if (kind == BEAST_WOLF) { OBox(x, y, bl + FX(0.06), FX(0.04), hz, hz + FX(0.08), FX(0.02), FX(0.02), dark); OBox(x, y, bl + FX(0.06), -FX(0.04), hz, hz + FX(0.08), FX(0.02), FX(0.02), dark); }
-            OBox(x, y, -bl - FX(0.12), FX(0.0), top - FX(0.12), top - FX(0.06), FX(0.12), FX(0.03), kind == BEAST_WOLF ? hide : dark);
+            OBox(x, y, -bl - FX(0.12), FX(0.0), top - FX(0.12), top - FX(0.06), FX(0.12), fox ? FX(0.06) : FX(0.03), kind == BEAST_WOLF ? hide : dark); // a fox's tail is a bushy brush
+            if (fox) OBox(x, y, -bl - FX(0.26), FX(0.0), top - FX(0.12), top - FX(0.05), FX(0.03), FX(0.05), RGB(232, 226, 214));
         }
         hcos = FX(1.0); hsin = FX(0.0);
     }
@@ -1339,13 +1341,17 @@ static void HomeMesh(const FpThing *t, int night) {
 }
 
 static void FloorRect(fx x0, fx y0, fx x1, fx y1, fx z, COLORREF col, int ground);
+static uint8_t path_mark[MAP_SIZE][MAP_SIZE];
+static int PathMark(int c, int r) { return c >= 0 && r >= 0 && c < MAP_SIZE && r < MAP_SIZE && path_mark[r][c]; }
 static void GroundMesh(void) {
     COLORREF g = GroundColor();
+    PathMarks(path_mark);
     for (int r = FxTrunc(player_y) - FP_RANGE; r <= FxTrunc(player_y) + FP_RANGE; r++)
         for (int c = FxTrunc(player_x) - FP_RANGE; c <= FxTrunc(player_x) + FP_RANGE; c++) {
             if (r < 0 || c < 0 || r >= MAP_SIZE || c >= MAP_SIZE) continue;
             int t = VISUAL_MAP[r][c];
-            COLORREF col = t == 12 ? RGB(50, 120, 210) : (t == 10 && !in_cave) ? GetTileColor(10, 0) : g;
+            int path = !in_cave && t != 12 && path_mark[r][c];
+            COLORREF col = t == 12 ? RGB(50, 120, 210) : (t == 10 && !in_cave) ? GetTileColor(10, 0) : path ? Mix(g, RGB(132, 108, 78), FX(0.75)) : g;
             if (t == 12) { // water colours bleed slowly into each other, like wet watercolour
                 fx now = Tk(GetTickCount(), 1000), w = FxSin(FxMul(now, FX(1.1)) + r * FX(0.9) + c * FX(0.6)) + FxSin(FxMul(now, FX(0.7)) - r * FX(0.4) + c * FX(1.1));
                 col = RGB(52 + FxTrunc(FxMul(w, FX(9.0))), 122 + FxTrunc(FxMul(w, FX(11.0))), 212 + FxTrunc(FxMul(w, FX(6.0))));
@@ -1353,6 +1359,20 @@ static void GroundMesh(void) {
             else col = Dim(col, FX(0.96) + (abs(RainHash(r * 977 + c * 131)) % 5) * FX(0.01));
             fx v[4][3] = { { FxI(c), FxI(r), FX(0.0) }, { FxI(c + 1), FxI(r), FX(0.0) }, { FxI(c + 1), FxI(r + 1), FX(0.0) }, { FxI(c), FxI(r + 1), FX(0.0) } };
             AddFace(v, 4, col, NULL, 1);
+            fx pdx = FxI(c) + FX(0.5) - player_x, pdy = FxI(r) + FX(0.5) - player_y;
+            if (path && FxMul(pdx, pdx) + FxMul(pdy, pdy) < FX(36.0)) { // gravel pressed into the dirt, flat on the ground
+                unsigned hs = (unsigned)RainHash(r * 389 + c * 71);
+                for (int k = 0; k < 3; k++, hs = hs * 1103515245u + 12345u) {
+                    fx gx = FxI(c) + FX(0.1) + FxI((int)(hs >> 8) % 80) / 100, gy = FxI(r) + FX(0.1) + FxI((int)(hs >> 16) % 80) / 100;
+                    FloorRect(gx, gy, gx + FX(0.07), gy + FX(0.05), FX(0.0), k == 1 ? RGB(158, 150, 138) : RGB(96, 86, 72), 1);
+                }
+            } else if (!path && t == 0 && !in_cave && snow_cover < FX(0.5) && FxMul(pdx, pdx) + FxMul(pdy, pdy) < FX(36.0) && abs(RainHash(r * 523 + c * 19)) % 5 == 0
+                       && (PathMark(c - 1, r) || PathMark(c + 1, r) || PathMark(c, r - 1) || PathMark(c, r + 1))) {
+                int hs = abs(RainHash(r * 97 + c * 13)); // a grass clump at the path's edge: three blades
+                fx bx = FxI(c) + FX(0.3) + FxI(hs % 40) / 100, by = FxI(r) + FX(0.3) + FxI(hs / 40 % 40) / 100;
+                hcos = FX(1.0); hsin = FX(0.0);
+                for (int k = 0; k < 3; k++) OBox(bx + FxI(k - 1) / 25, by + FxI(k % 2) / 30, FX(0.0), FX(0.0), FX(0.0), FX(0.09) + FxI(k) / 40, FX(0.008), FX(0.008), k == 1 ? RGB(96, 150, 62) : RGB(74, 126, 52));
+            }
             if (t == 12) { // foam on the water's edge wherever it meets land: three white patches per edge, breathing
                 static const int nb[4][2] = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
                 face_glow = 1;
@@ -1564,7 +1584,7 @@ static void DrawWeather(HDC hdc) {
             int x = (int)(((hsh % WINDOW_WIDTH) + (int)((((int64_t)now * across) * (1 + z) / (snow ? 80 : 24)) >> 16) - pan + 100 * WINDOW_WIDTH) % WINDOW_WIDTH);
             int y = (int)(((hsh / 3 % WINDOW_HEIGHT) + (int)(now / (snow ? 12 : 2)) * (1 + z) - tilt + 100 * WINDOW_HEIGHT) % WINDOW_HEIGHT);
             if (snow) Box(hdc, x, y, x + 1 + z * 2, y + 1 + z * 2, RGB(240 - (2 - z) * 25, 240 - (2 - z) * 22, 245 - (2 - z) * 15));
-            else Stroke(hdc, x, y, x + FxTrunc(across * (1 + z)), y + 7 + z * 8, z == 2 ? 2 : 1, z ? RGB(170, 185, 210) : RGB(140, 155, 180));
+            else Stroke(hdc, x, y, x + FxTrunc(across * (1 + z)) + 1 + z, y + 14 + z * 12, 1, z ? RGB(165, 180, 205) : RGB(135, 150, 175)); // long thin slanted streaks, never dots
         }
     }
     int trees = 0;
@@ -1644,7 +1664,15 @@ void DrawAfkView(HDC hdc) {
     if (ms < FP_ZOOM_MS + FP_DIP_MS) { FillWindowAlpha(hdc, RGB(0, 0, 0), (ms - FP_ZOOM_MS) * 255 / FP_DIP_MS); was_on = 0; return; }
     eye_x = (player_x); eye_y = (player_y); eye_z = FP_EYE + HillFx(player_x, player_y) / 32; hill_view = 1;
     GatherThings(); talk_kid = StoryKidNpc();
-    UpdateGaze(!was_on); was_on = 1;
+    static int was_playing;
+    if (AfkPlayable()) { // playing in 1st person: the eyes follow where the hero faces, with a light step bob
+        fx want = FxAtan2(facing_y, facing_x);
+        if (!was_on) { yaw = want; pitch = FX(0.0); }
+        yaw += FxMul(Wrap(want - yaw), FX(0.18)); pitch += FxMul(-FX(0.04) - pitch, FX(0.15));
+        if (AfkMoving()) eye_z += FxMul(FX(0.012), FxSin(Tk(GetTickCount(), 180)));
+        was_playing = 1;
+    } else { UpdateGaze(!was_on || was_playing); was_playing = 0; } // after a minute untouched the gaze wanders
+    was_on = 1;
     focal = FxDiv(FxI(WINDOW_WIDTH / 2), FxTan(FP_FOV / 2));
     horizon = FxTrunc(WINDOW_HEIGHT * FX(0.55) + FxMul(pitch * WINDOW_HEIGHT, FX(0.7)));
     DrawScene(hdc);

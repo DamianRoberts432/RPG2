@@ -94,6 +94,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
         if (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessage(&msg); } 
         else {
             int steps = FrameSteps();
+            DevHudFrame();
             for (int step = 0; step < steps; step++) {
             ProcessGamepadInput(); UpdateGamePhysics();
             UpdatePlayerArrow(); UpdateThrownSpear(); AdvTick();
@@ -251,7 +252,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                 pal_world = 1;
                 HBRUSH live_ground = CreateSolidBrush(meadow_color); HGDIOBJ old_bg = SelectObject(memHDC, live_ground); PatBlt(memHDC, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, PATCOPY); SelectObject(memHDC, old_bg); DeleteObject(live_ground);
                 SelectObject(memHDC, clean_null_pen);
-                DrawHillGround(memHDC, meadow_color);
+                pal_tone = PT_GROUND; DrawHillGround(memHDC, meadow_color); pal_tone = PT_NATURE;
 
                 for (int r = 0; r < MAP_SIZE; r++) for (int c = 0; c < MAP_SIZE; c++) {
                     if (VISUAL_MAP[r][c] == 10 && current_biome != BIOME_CAVE) { // sand patches lie flat, drawn with the ground
@@ -290,7 +291,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                         }
                         if (BridgeAt(c, r)) DrawBridgeTile(memHDC, c, r);
                         DrawLandmarkAtTile(memHDC, c, r, sx, sy);
-                        if (t_id == 11) { DrawLowPolyTree(memHDC, sx, sy, (r * MAP_SIZE + c)); if (IsBigTree(r * MAP_SIZE + c)) DrawBigCrown(memHDC, sx, sy, r * MAP_SIZE + c); }
+                        if (t_id == 11) { pal_tone = PT_FOLIAGE; DrawLowPolyTree(memHDC, sx, sy, (r * MAP_SIZE + c)); if (IsBigTree(r * MAP_SIZE + c)) DrawBigCrown(memHDC, sx, sy, r * MAP_SIZE + c); pal_tone = PT_NATURE; }
                         if (t_id >= 2 && t_id <= 9 && t_id != 1) DrawGroundSceneryDecals(memHDC, sx, sy, t_id, (r * MAP_SIZE + c));
                         if ((t_id == 0 || t_id == 4 || t_id == 5) && GrassTuftHere(c, r)) DrawGrassTuft(memHDC, sx, sy, r * MAP_SIZE + c); // plain ground, sand and snow
                         if (current_biome == BIOME_MOUNTAIN && c == torch_gate_x && r == torch_gate_y) {
@@ -312,13 +313,13 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                             }
                         }
                         DrawIsleTreasure(memHDC, c, r, sx, sy);
-                        if (c == FxTrunc(player_x) && r == FxTrunc(player_y)) DrawHeroAsset(memHDC);
-                        DrawEnemiesAtTile(memHDC, c, r);
+                        pal_tone = PT_FIGURE; if (c == FxTrunc(player_x) && r == FxTrunc(player_y)) DrawHeroAsset(memHDC);
+                        DrawEnemiesAtTile(memHDC, c, r); pal_tone = PT_NATURE;
                     }
                 }
                 DrawCampfires(memHDC); DrawVillageLights(memHDC); DrawChests(memHDC); DrawCacheDiggers(memHDC); DrawBarrels(memHDC); DrawBedroll(memHDC); DrawGroundLoot(memHDC); DrawDroppedItems(memHDC); DrawDebrisTwigs(memHDC); DrawSummonedZombie(memHDC);
                 DrawFlyingArrow(memHDC); DrawFlyingSpear(memHDC); DrawFlyingSpell(memHDC); DrawClassAbilityFX(memHDC); DrawButterflies(memHDC); DrawBloodMistFX(memHDC);
-                DrawEnvironmentalCritters(memHDC); DrawWildlife(memHDC); DrawFamiliar(memHDC); DrawFishing(memHDC); DrawMerchantStoreFront(memHDC); DrawVillage(memHDC); DrawOverpasses(memHDC); DrawNightDarkness(memHDC); DrawNightEyes(memHDC);
+                DrawEnvironmentalCritters(memHDC); pal_tone = PT_FIGURE; DrawWildlife(memHDC); pal_tone = PT_NATURE; DrawFamiliar(memHDC); DrawFishing(memHDC); pal_tone = PT_FIGURE; DrawMerchantStoreFront(memHDC); DrawVillage(memHDC); pal_tone = PT_NATURE; DrawOverpasses(memHDC); DrawNightDarkness(memHDC); DrawNightEyes(memHDC);
                 DrawLockOnMarker(memHDC); DrawBuildGhost(memHDC); DrawWeatherEffects(memHDC); DrawSolitaireSunMoonBeam(memHDC);
                 ApplyCameraZoom(memHDC, view_zoom);
                 DrawAfkView(memHDC);
@@ -327,6 +328,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
                 DrawPeyoteMelt(memHDC);
                 pal_world = 0;
                 if (!is_menu_open) DrawPlayerStatusHUD(memHDC); // HP, MP and stamina stay on screen, AFK view included
+                DrawDevHud(memHDC);
         if (!AfkViewActive() && !is_menu_open) { DrawLootPreview(memHDC); DrawBelt(memHDC); DrawQuickWheel(memHDC); }
 
                 if (is_menu_open) DrawTabbedMenuOverlay(memHDC);

@@ -328,3 +328,4 @@ MonsterCardLink monster_card_links[MONSTER_TYPE_COUNT] = {
 
 char arpg_action_log[256] = "ARPG ENGINE: Character Creation Online. Config Name/Class/Race.";
 int cam_x = 0; int cam_y = 0;
+int screen_wasteland = 0;

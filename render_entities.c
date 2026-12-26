@@ -280,12 +280,16 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
 #undef HS
     } else {
         HBRUSH hat_b = CreateSolidBrush(hat_color); HGDIOBJ prev_hat = SelectObject(hdc, hat_b);
-        POINT hat[] = {{sx, sy - FxTrunc(14 * scale)}, {sx + FxTrunc(7 * scale), sy + FxTrunc(4 * scale)}, {sx, sy + FxTrunc(7 * scale)}, {sx - FxTrunc(7 * scale), sy + FxTrunc(4 * scale)}};
+        POINT hat[] = {{sx, sy - FxTrunc(14 * scale)}, {sx + FxTrunc(7 * scale), sy + FxTrunc(2 * scale)}, {sx, sy + FxTrunc(3 * scale)}, {sx - FxTrunc(7 * scale), sy + FxTrunc(2 * scale)}}; // stops above the eyes
         Polygon(hdc, hat, 4); SelectObject(hdc, prev_hat); DeleteObject(hat_b);
+        COLORREF band = RGB(GetRValue(hat_color) * 11 / 20, GetGValue(hat_color) * 11 / 20, GetBValue(hat_color) * 11 / 20); // a soft dark edge, not a black outline
+        PenLine(hdc, 1, band, hat[3].x, hat[3].y, hat[2].x, hat[2].y); PenLine(hdc, 1, band, hat[2].x, hat[2].y, hat[1].x, hat[1].y);
         if (head_wear && (strcmp(head_wear, "Straw Hat") == 0 || strcmp(head_wear, "Feathered Hat") == 0)) {
             HBRUSH brim_b = CreateSolidBrush(hat_color); HGDIOBJ pbb = SelectObject(hdc, brim_b);
-            POINT brim[] = { {sx - FxTrunc(15 * scale), sy + FxTrunc(3 * scale)}, {sx, sy - FxTrunc(1 * scale)}, {sx + FxTrunc(15 * scale), sy + FxTrunc(3 * scale)}, {sx, sy + FxTrunc(7 * scale)} };
+            POINT brim[] = { {sx - FxTrunc(15 * scale), sy + FxTrunc(1 * scale)}, {sx, sy - FxTrunc(3 * scale)}, {sx + FxTrunc(15 * scale), sy + FxTrunc(1 * scale)}, {sx, sy + FxTrunc(3 * scale)} };
             Polygon(hdc, brim, 4); SelectObject(hdc, pbb); DeleteObject(brim_b);
+            COLORREF band = RGB(GetRValue(hat_color) * 11 / 20, GetGValue(hat_color) * 11 / 20, GetBValue(hat_color) * 11 / 20);
+            PenLine(hdc, 1, band, brim[0].x, brim[0].y, brim[3].x, brim[3].y); PenLine(hdc, 1, band, brim[3].x, brim[3].y, brim[2].x, brim[2].y);
             if (head_wear[0] == 'F') {
                 HPEN fp = CreatePen(PS_SOLID, 2, RGB(200, 40, 40)); HGDIOBJ pfp = SelectObject(hdc, fp);
                 MoveToEx(hdc, sx + FxTrunc(3 * scale), sy - FxTrunc(6 * scale), NULL); LineTo(hdc, sx + FxTrunc(10 * scale), sy - FxTrunc(18 * scale));
@@ -361,8 +365,10 @@ static void DrawHeroHorse(HDC hdc, int sx, int sy) {
     int dir = facing_x < FxI(0) ? -1 : 1, trot = is_running ? ((GetTickCount() / 110) % 2 ? 3 : -3) : 0;
     HBRUSH b = CreateSolidBrush(RGB(120, 78, 45)); HPEN p = CreatePen(PS_SOLID, 3, RGB(85, 55, 32));
     HGDIOBJ ob = SelectObject(hdc, b), op = SelectObject(hdc, p);
-    int lx[4] = { -17, -12, 12, 17 };
-    for (int i = 0; i < 4; i++) { int t = (i & 1) ? trot : -trot; MoveToEx(hdc, sx + lx[i], sy - 8, NULL); LineTo(hdc, sx + lx[i] + t, sy + 4); }
+    int lx[4] = { -14, -9, 9, 14 }; // under the belly, rooted inside the body
+    HPEN lp = CreatePen(PS_SOLID, 4, RGB(100, 64, 38)); SelectObject(hdc, lp);
+    for (int i = 0; i < 4; i++) { int t = (i & 1) ? trot : -trot; MoveToEx(hdc, sx + lx[i], sy - 13, NULL); LineTo(hdc, sx + lx[i] + t / 2, sy - 4); LineTo(hdc, sx + lx[i] + t, sy + 3); }
+    SelectObject(hdc, p); DeleteObject(lp);
     MoveToEx(hdc, sx - dir * 21, sy - 15, NULL); LineTo(hdc, sx - dir * 27, sy - 2); // tail
     Ellipse(hdc, sx - 23, sy - 19, sx + 23, sy - 5); // body, longer than the rider is wide
     POINT neck[4] = { { sx + dir * 13, sy - 17 }, { sx + dir * 20, sy - 30 }, { sx + dir * 27, sy - 28 }, { sx + dir * 23, sy - 10 } };
@@ -1060,17 +1066,33 @@ static void DrawUrgentMark(HDC hdc, int x, int y) {
     SelectObject(hdc, op); SelectObject(hdc, ob); DeleteObject(ink); DeleteObject(gold);
 }
 
+// A home the hero is behind leaves a hole round them (a VDP1 window on the
+// Saturn), so they show through, and is drawn whole again once they step out.
+static void DrawHomeCut(HDC hdc, fx cx, fx cy, int i) {
+    fx hfx = player_x + HOME_FEET_OFFSET, fy = player_y + HOME_FEET_OFFSET;
+    int behind = hfx + fy <= cx + cy + FX(0.3) && hfx + fy > cx + cy - FxI(5) && FxAbs((hfx - fy) - (cx - cy)) < HOME_HALF_X + HOME_HALF_Y + FX(0.7);
+    if (!behind || AfkViewActive()) { DrawIsoHome(hdc, cx, cy, i); return; }
+    int hx, hy; GetIsoCoords(player_x, player_y, &hx, &hy);
+    HRGN keep = CreateRectRgn(0, 0, WINDOW_WIDTH, WINDOW_HEIGHT), hole = CreateEllipticRgn(hx - 22, hy - 64, hx + 22, hy + 8);
+    CombineRgn(keep, keep, hole, RGN_DIFF);
+    int saved = SaveDC(hdc);
+    SelectClipRgn(hdc, keep);
+    DrawIsoHome(hdc, cx, cy, i);
+    RestoreDC(hdc, saved);
+    DeleteObject(keep); DeleteObject(hole);
+}
+
 void DrawVillage(HDC hdc) {
     fx hcx, hcy;
     UpdatePlayerHome();
     DrawVillageGrowth(hdc);
     if (VillageHomeCentre(4, &hcx, &hcy)) {
-        DrawIsoHome(hdc, hcx, hcy, 4);
+        DrawHomeCut(hdc, hcx, hcy, 4);
         fx hfx = player_x + HOME_FEET_OFFSET, fy = player_y + HOME_FEET_OFFSET;
         if (hfx + fy > hcx + hcy + FX(0.3) && FxAbs((hfx - fy) - (hcx - hcy)) < HOME_HALF_X + HOME_HALF_Y + FX(0.7)) DrawHeroAsset(hdc);
     }
     if (VillageHomeCentre(0, &hcx, &hcy)) {
-        for (int i = 0; i < 4; i++) if (VillageHomeCentre(i, &hcx, &hcy)) DrawIsoHome(hdc, hcx, hcy, i);
+        for (int i = 0; i < 4; i++) if (VillageHomeCentre(i, &hcx, &hcy)) DrawHomeCut(hdc, hcx, hcy, i);
         // The hero is drawn again when standing in front of a home.
         fx hfx = player_x + HOME_FEET_OFFSET, fy = player_y + HOME_FEET_OFFSET;
         for (int i = 0; i < 4; i++)
