@@ -25,6 +25,8 @@ void DrawShoreFoam(HDC hdc, int c, int r, int sx, int sy);
 fx UpdateAfkCamera(int input_active, int moving);
 void CycleCameraZoom(void);
 int AfkViewMs(void);
+int AfkPlayable(void); // 1st-person view chosen and the controls touched in the last minute
+int AfkMoving(void);
 void FillRectAlpha(HDC hdc, int x, int y, int w, int h, COLORREF color, int alpha);
 void DrawRainZones(HDC hdc);
 void DrawSleepFade(HDC hdc);

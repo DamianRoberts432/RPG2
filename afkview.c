@@ -1341,13 +1341,17 @@ static void HomeMesh(const FpThing *t, int night) {
 }
 
 static void FloorRect(fx x0, fx y0, fx x1, fx y1, fx z, COLORREF col, int ground);
+static uint8_t path_mark[MAP_SIZE][MAP_SIZE];
+static int PathMark(int c, int r) { return c >= 0 && r >= 0 && c < MAP_SIZE && r < MAP_SIZE && path_mark[r][c]; }
 static void GroundMesh(void) {
     COLORREF g = GroundColor();
+    PathMarks(path_mark);
     for (int r = FxTrunc(player_y) - FP_RANGE; r <= FxTrunc(player_y) + FP_RANGE; r++)
         for (int c = FxTrunc(player_x) - FP_RANGE; c <= FxTrunc(player_x) + FP_RANGE; c++) {
             if (r < 0 || c < 0 || r >= MAP_SIZE || c >= MAP_SIZE) continue;
             int t = VISUAL_MAP[r][c];
-            COLORREF col = t == 12 ? RGB(50, 120, 210) : (t == 10 && !in_cave) ? GetTileColor(10, 0) : g;
+            int path = !in_cave && t != 12 && path_mark[r][c];
+            COLORREF col = t == 12 ? RGB(50, 120, 210) : (t == 10 && !in_cave) ? GetTileColor(10, 0) : path ? Mix(g, RGB(132, 108, 78), FX(0.75)) : g;
             if (t == 12) { // water colours bleed slowly into each other, like wet watercolour
                 fx now = Tk(GetTickCount(), 1000), w = FxSin(FxMul(now, FX(1.1)) + r * FX(0.9) + c * FX(0.6)) + FxSin(FxMul(now, FX(0.7)) - r * FX(0.4) + c * FX(1.1));
                 col = RGB(52 + FxTrunc(FxMul(w, FX(9.0))), 122 + FxTrunc(FxMul(w, FX(11.0))), 212 + FxTrunc(FxMul(w, FX(6.0))));
@@ -1355,6 +1359,20 @@ static void GroundMesh(void) {
             else col = Dim(col, FX(0.96) + (abs(RainHash(r * 977 + c * 131)) % 5) * FX(0.01));
             fx v[4][3] = { { FxI(c), FxI(r), FX(0.0) }, { FxI(c + 1), FxI(r), FX(0.0) }, { FxI(c + 1), FxI(r + 1), FX(0.0) }, { FxI(c), FxI(r + 1), FX(0.0) } };
             AddFace(v, 4, col, NULL, 1);
+            fx pdx = FxI(c) + FX(0.5) - player_x, pdy = FxI(r) + FX(0.5) - player_y;
+            if (path && FxMul(pdx, pdx) + FxMul(pdy, pdy) < FX(36.0)) { // gravel pressed into the dirt, flat on the ground
+                unsigned hs = (unsigned)RainHash(r * 389 + c * 71);
+                for (int k = 0; k < 3; k++, hs = hs * 1103515245u + 12345u) {
+                    fx gx = FxI(c) + FX(0.1) + FxI((int)(hs >> 8) % 80) / 100, gy = FxI(r) + FX(0.1) + FxI((int)(hs >> 16) % 80) / 100;
+                    FloorRect(gx, gy, gx + FX(0.07), gy + FX(0.05), FX(0.0), k == 1 ? RGB(158, 150, 138) : RGB(96, 86, 72), 1);
+                }
+            } else if (!path && t == 0 && !in_cave && snow_cover < FX(0.5) && FxMul(pdx, pdx) + FxMul(pdy, pdy) < FX(36.0) && abs(RainHash(r * 523 + c * 19)) % 5 == 0
+                       && (PathMark(c - 1, r) || PathMark(c + 1, r) || PathMark(c, r - 1) || PathMark(c, r + 1))) {
+                int hs = abs(RainHash(r * 97 + c * 13)); // a grass clump at the path's edge: three blades
+                fx bx = FxI(c) + FX(0.3) + FxI(hs % 40) / 100, by = FxI(r) + FX(0.3) + FxI(hs / 40 % 40) / 100;
+                hcos = FX(1.0); hsin = FX(0.0);
+                for (int k = 0; k < 3; k++) OBox(bx + FxI(k - 1) / 25, by + FxI(k % 2) / 30, FX(0.0), FX(0.0), FX(0.0), FX(0.09) + FxI(k) / 40, FX(0.008), FX(0.008), k == 1 ? RGB(96, 150, 62) : RGB(74, 126, 52));
+            }
             if (t == 12) { // foam on the water's edge wherever it meets land: three white patches per edge, breathing
                 static const int nb[4][2] = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
                 face_glow = 1;
@@ -1646,7 +1664,15 @@ void DrawAfkView(HDC hdc) {
     if (ms < FP_ZOOM_MS + FP_DIP_MS) { FillWindowAlpha(hdc, RGB(0, 0, 0), (ms - FP_ZOOM_MS) * 255 / FP_DIP_MS); was_on = 0; return; }
     eye_x = (player_x); eye_y = (player_y); eye_z = FP_EYE + HillFx(player_x, player_y) / 32; hill_view = 1;
     GatherThings(); talk_kid = StoryKidNpc();
-    UpdateGaze(!was_on); was_on = 1;
+    static int was_playing;
+    if (AfkPlayable()) { // playing in 1st person: the eyes follow where the hero faces, with a light step bob
+        fx want = FxAtan2(facing_y, facing_x);
+        if (!was_on) { yaw = want; pitch = FX(0.0); }
+        yaw += FxMul(Wrap(want - yaw), FX(0.18)); pitch += FxMul(-FX(0.04) - pitch, FX(0.15));
+        if (AfkMoving()) eye_z += FxMul(FX(0.012), FxSin(Tk(GetTickCount(), 180)));
+        was_playing = 1;
+    } else { UpdateGaze(!was_on || was_playing); was_playing = 0; } // after a minute untouched the gaze wanders
+    was_on = 1;
     focal = FxDiv(FxI(WINDOW_WIDTH / 2), FxTan(FP_FOV / 2));
     horizon = FxTrunc(WINDOW_HEIGHT * FX(0.55) + FxMul(pitch * WINDOW_HEIGHT, FX(0.7)));
     DrawScene(hdc);
