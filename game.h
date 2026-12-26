@@ -419,6 +419,7 @@ extern int screen_grid_x, screen_grid_y;
 extern int meta_grid_x, meta_grid_y;
 extern BiomeType current_biome;
 extern int screen_wasteland; // this screen is a small wasteland of dead trees
+int LooseRockAt(int c, int r);
 extern int current_settlement_type;
 extern int pending_forced_biome;
 

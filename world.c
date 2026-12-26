@@ -411,6 +411,13 @@ static void CarveCave(int index) {
     cave_treasure_x = FxI(far_x); cave_treasure_y = FxI(far_y);
 }
 
+// A loose rock's spot: fixed per screen, so it is always the same rock.
+// Ruins and herds treat it as open ground and clear it, so it never moves them.
+int LooseRockAt(int c, int r) {
+    return (current_biome == BIOME_PRAIRIE || current_biome == BIOME_FOREST) && c >= 4 && r >= 4 && c < MAP_SIZE - 4 && r < MAP_SIZE - 4
+        && (unsigned)RainHash(current_screen_index * 7919 + r * MAP_SIZE + c) % 100u == 0;
+}
+
 void GenerateProceduralScreen(int index) {
     RememberLeavingScreen(index);
     srand((unsigned int)(0x51A7u + index * 313u));
@@ -654,6 +661,10 @@ void GenerateProceduralScreen(int index) {
     SpawnScreenEnemies();
     if (in_cave && cave_is_hold) { for (int i = 0; i < MAX_ENEMIES; i++) enemies[i].hearts = FxI(0); enemy_hearts = FxI(0); } // the dwarves keep their hall clear
     if (AtSea()) { for (int i = 0; i < MAX_ENEMIES; i++) enemies[i].hearts = FxI(0); enemy_hearts = FxI(0); }
+    // The odd loose rock in prairies and mossy boulder in forests, to mine in a pinch.
+    // Placed before mined tiles and tilled soil are cleared again from memory.
+    for (int r = 4; r < MAP_SIZE - 4; r++) for (int c = 4; c < MAP_SIZE - 4; c++)
+        if (VISUAL_MAP[r][c] == 0 && LooseRockAt(c, r) && !VillageBlocksAt(c, r) && !HighwayAt(c, r) && !FootpathAt(c, r)) VISUAL_MAP[r][c] = 1;
     ApplyScreenMemory(index);
     TownGrowthOnEnter();
     CacheDiggersOnEnter();
@@ -669,19 +680,6 @@ void GenerateProceduralScreen(int index) {
     RecordCurrentScreenOnMap();
     SaveSaveFileToDisk();
     SpawnWorldLife();
-    // The odd loose rock in prairies and mossy boulder in forests, to mine in a pinch.
-    // Placed after the wells, cabins and herds have their spots, so a rock never
-    // moves a ruin away from the repairs saved for it.
-    if (current_biome == BIOME_PRAIRIE || current_biome == BIOME_FOREST) {
-        for (int r = 4; r < MAP_SIZE - 4; r++) for (int c = 4; c < MAP_SIZE - 4; c++) {
-            if (VISUAL_MAP[r][c] != 0 || (unsigned)RainHash(index * 7919 + r * MAP_SIZE + c) % 100u != 0) continue;
-            if (VillageBlocksAt(c, r) || HighwayAt(c, r) || FootpathAt(c, r)) continue;
-            int clear = 1, px, py, kind, face; fx bx, by;
-            for (int i = 0; clear && WorldPropTile(i, &px, &py, &kind); i++) clear = abs(px - c) > 4 || abs(py - r) > 4;
-            for (int i = 0; clear && WorldBeastInfo(i, &bx, &by, &kind, &face); i++) clear = abs(FxTrunc(bx) - c) > 1 || abs(FxTrunc(by) - r) > 1;
-            if (clear) VISUAL_MAP[r][c] = 1;
-        }
-    }
 }
 
 // Daily routines: villagers sweep, work a furrow, fetch water or stop by a

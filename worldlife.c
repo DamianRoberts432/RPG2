@@ -27,7 +27,7 @@ static unsigned LifeRand(void) { life_seed = life_seed * 1103515245u + 12345u; r
 static int OpenTile(int c, int r) {
     if (c < 3 || r < 3 || c >= MAP_SIZE - 3 || r >= MAP_SIZE - 3) return 0;
     int t = VISUAL_MAP[r][c];
-    return t != 1 && t != 12 && !VillageBlocksAt(c, r) && !HighwayAt(c, r); // worn paths come and go, so they never move a ruin
+    return (t != 1 || LooseRockAt(c, r)) && t != 12 && !VillageBlocksAt(c, r) && !HighwayAt(c, r); // worn paths come and go, so they never move a ruin
 }
 
 // Nearest spot to (cx, cy) whose 3x3 block is open ground; trees there are cleared.
@@ -43,7 +43,7 @@ static int FindClearing(int cx, int cy, int *ox, int *oy) {
                 if (!ok) continue;
                 for (int j = -1; j <= 1; j++)
                     for (int i = -1; i <= 1; i++)
-                        if (VISUAL_MAP[r + j][c + i] == 11) VISUAL_MAP[r + j][c + i] = 0;
+                        if (VISUAL_MAP[r + j][c + i] == 11 || (VISUAL_MAP[r + j][c + i] == 1 && LooseRockAt(c + i, r + j))) VISUAL_MAP[r + j][c + i] = 0;
                 *ox = c; *oy = r;
                 return 1;
             }
