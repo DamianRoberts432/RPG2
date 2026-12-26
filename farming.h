@@ -19,6 +19,7 @@ extern WornTile worn_tiles[MAX_WORN_TILES];
 void UpdateFootpaths(void);
 void DrawFootpaths(HDC hdc);
 int FootpathAt(int x, int y); // a worn dirt path shows on this tile
+void PathMarks(uint8_t m[MAP_SIZE][MAP_SIZE]); // all path and highway tiles of this screen, in one pass
 void SetFootpath(int x, int y, int on); // the shovel digs or fills one
 
 #endif

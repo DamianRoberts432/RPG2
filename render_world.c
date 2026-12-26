@@ -1014,16 +1014,20 @@ static fx afk_amount; // 0..1 while the AFK camera has eased in
 static DWORD afk_idle_ms;
 int AfkViewMs(void) { return afk_amount > FxI(0) ? (int)afk_idle_ms : -1; }
 
-// V / right-stick click steps through the three zoom levels, then into the AFK
-// view through the hero's eyes; walking from there snaps back to Closest.
-static int afk_forced;
-static DWORD afk_forced_at;
+// V / right-stick click steps through four views, like Virtua Racing's: Far,
+// Middle and Close, then 1st person through the hero's eyes. 1st person is
+// playable: walk and fight in it, and the gaze only wanders on its own after a
+// minute with the controls untouched.
+static int afk_forced, afk_moving;
+static DWORD afk_forced_at, afk_last_input;
+int AfkPlayable(void) { return afk_forced && GetTickCount() - afk_last_input < 60000; }
+int AfkMoving(void) { return afk_forced && afk_moving; }
 void CycleCameraZoom(void) {
-    static const char *names[3] = { "Far", "Closer", "Closest" };
+    static const char *names[3] = { "Far", "Middle", "Close" };
     if (afk_forced || afk_amount > FxI(0)) { afk_forced = 0; zoom_index = 0; } // from either AFK view, back to Far
     else if (zoom_index == 2) {
         afk_forced = 1; afk_forced_at = GetTickCount() - 2500; // starts part-way into the ease, so it doesn't feel slow
-        strcpy(arpg_action_log, "VIEW: Through the hero's eyes. Walk to come back.");
+        strcpy(arpg_action_log, "VIEW: 1st person. Walk and fight as usual; V goes back to Far.");
         return;
     } else zoom_index++;
     sprintf(arpg_action_log, "VIEW: %s zoom.", names[zoom_index]);
@@ -1042,13 +1046,13 @@ void ApplyCameraZoom(HDC hdc, fx zoom) {
 // zoom into the hero's head, then DrawAfkView (afkview.c) shows the world
 // through their eyes; any input snaps it straight back.
 // Shifts cam_x/cam_y for this frame and returns the zoom to draw with.
-#define AFK_DELAY_MS 45000
+#define AFK_DELAY_MS 60000
 #define AFK_EASE_MS 4000
 fx UpdateAfkCamera(int input_active, int moving) {
     static DWORD last_input = 0;
     DWORD now = GetTickCount();
     if (input_active || last_input == 0) last_input = now;
-    if (afk_forced && moving) { afk_forced = 0; zoom_index = 2; last_input = now; } // walking snaps back to Closest
+    afk_last_input = last_input; afk_moving = moving; // 1st person stays on while you walk
     DWORD idle = afk_forced ? AFK_DELAY_MS + (now - afk_forced_at) : now - last_input;
     if (idle < AFK_DELAY_MS) { afk_amount = FxI(0); return CAMERA_ZOOM; }
     fx t = idle - AFK_DELAY_MS >= AFK_EASE_MS ? FxI(1) : FxI(idle - AFK_DELAY_MS) / AFK_EASE_MS;
@@ -1359,22 +1363,43 @@ void DrawCanopyShadows(HDC hdc) {
 // camera alone. Shifts cam_x/cam_y; returns extra zoom.
 fx DoorwayCamera(void) {
     static fx amt = FxI(0);
-    fx target = FxI(0);
-    if (!AfkViewActive() && !is_menu_open && inside_home < 0 && !in_cave) {
+    static fx last_x, last_y; static DWORD still_since;
+    fx target = FxI(0), hover = FxI(0);
+    DWORD now = GetTickCount();
+    if (player_x != last_x || player_y != last_y) { still_since = now; last_x = player_x; last_y = player_y; }
+    // A camera the player picked (Middle, Close or 1st person) overrides every zone camera.
+    if (zoom_index == 0 && !afk_forced && !AfkViewActive() && !is_menu_open && inside_home < 0 && !in_cave) {
+        int hc = FxTrunc(player_x), hr = FxTrunc(player_y), ac = FxTrunc(player_x + facing_x), ar = FxTrunc(player_y + facing_y);
+        if (BridgeAt(hc, hr) || BridgeAt(ac, ar)) { // crossing a bridge: in close behind the party
+            target = FX(0.8);
+            if (BridgeAt(hc, hr) && now - still_since > 1500) hover = FxI(1); // stopped on it: a fairy's view over the shoulder
+        }
+        if (current_biome == BIOME_FOREST) { // under the edge of a big canopy
+            int trees = 0;
+            for (int r = hr - 2; r <= hr + 2; r++) for (int c = hc - 2; c <= hc + 2; c++)
+                trees += r >= 0 && c >= 0 && r < MAP_SIZE && c < MAP_SIZE && VISUAL_MAP[r][c] == 11;
+            if (trees >= 7 && target < FX(0.5)) target = FX(0.5);
+        }
         fx d = OverheadDistance(player_x, player_y);
         if (torch_gate_x >= 0) { // a cave mouth looms the same way
             fx dc = FxLen(player_x - (FxI(torch_gate_x) + FX(0.5)), player_y - (FxI(torch_gate_y) + FX(0.5)));
             if (dc < d) d = dc;
         }
-        if (d < FX(2.6)) target = FxI(1) - FxDiv(d, FX(2.6));
+        if (d < FX(2.6) && FxI(1) - FxDiv(d, FX(2.6)) > target) target = FxI(1) - FxDiv(d, FX(2.6));
     }
-    amt += FxMul(target - amt, target > amt ? FX(0.06) : FX(0.35)); // ease in going under, snap back once through
-    if (amt < FX(0.002)) { amt = FxI(0); return FxI(0); }
+    static fx hov = FxI(0);
+    hov += FxMul(hover - hov, FX(0.03));
+    amt += FxMul(target - amt, target > amt ? FX(0.06) : FX(0.2)); // a slow sweep in, a quicker ease back out
+    if (amt < FX(0.002) && hov < FX(0.01)) { amt = FxI(0); return FxI(0); }
     fx s = FxMul(FxMul(amt, amt), FxI(3) - 2 * amt);
     // the view comes right round behind the hero, so the gate towers over them as they walk under it
     cam_x -= FxTrunc(FxMul(FxMul((facing_x - facing_y) * (TILE_WIDTH / 2), FX(1.7)), s));
     cam_y -= FxTrunc(FxMul(FxMul((facing_x + facing_y) * (TILE_HEIGHT / 2), FX(1.7)), s));
-    return FxMul(FX(0.38), s);
+    if (hov > FX(0.01)) { // drifting just over one shoulder, bobbing gently like a fairy
+        cam_x += FxTrunc(FxMul(FxMul((facing_x + facing_y) * (TILE_WIDTH / 4), FX(0.8)), hov));
+        cam_y -= FxTrunc(FxMul(FxI(10) + FxSinTurn((uint32_t)now << 20) * 3, hov));
+    }
+    return FxMul(FX(0.38), s) + FxMul(FX(0.12), hov);
 }
 
 // A soft see-through shadow pool: dark in the middle, fading out to the edge.

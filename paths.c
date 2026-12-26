@@ -49,6 +49,17 @@ int FootpathAt(int x, int y) {
     return 0;
 }
 
+// One pass over the worn tiles: marks every visible path tile on this screen
+// (1) and every highway tile (2), so a frame's drawing can look them up cheaply.
+void PathMarks(uint8_t m[MAP_SIZE][MAP_SIZE]) {
+    memset(m, 0, MAP_SIZE * MAP_SIZE);
+    for (int i = 0; i < MAX_WORN_TILES; i++) {
+        const WornTile *w = &worn_tiles[i];
+        if (w->active && w->screen_id == current_screen_index && w->wear >= PATH_SHOWS_AT && w->x < MAP_SIZE && w->y < MAP_SIZE) m[w->y][w->x] = 1;
+    }
+    for (int y = 1; y < MAP_SIZE - 1; y++) for (int x = 1; x < MAP_SIZE - 1; x++) if (!m[y][x] && HighwayAt(x, y)) m[y][x] = 2;
+}
+
 // The shovel digs a fully worn path (it fades like any other if nobody walks it) or fills one in.
 void SetFootpath(int x, int y, int on) {
     if (x < 0 || y < 0 || x >= MAP_SIZE || y >= MAP_SIZE) return;
