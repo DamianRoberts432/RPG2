@@ -486,7 +486,6 @@ void GenerateProceduralScreen(int index) {
                 if (noise < 12) VISUAL_MAP[r][c] = 11;
                 else if (noise < 15) VISUAL_MAP[r][c] = near_desert || screen_wasteland ? 10 : 0; // sand only toward a desert
                 else if (noise < 18) VISUAL_MAP[r][c] = 2;
-                else if (noise < 19) VISUAL_MAP[r][c] = 1; // the odd loose rock
             } else if (current_biome == BIOME_GRASSLANDS) {
                 if (noise < 30) VISUAL_MAP[r][c] = 6;
                 else if (noise < 36) VISUAL_MAP[r][c] = 2;
@@ -508,7 +507,6 @@ void GenerateProceduralScreen(int index) {
                 if (grove ? noise < 30 : noise < 3) VISUAL_MAP[r][c] = 11;
                 else if (noise >= 90 && noise < 93) VISUAL_MAP[r][c] = 2;
                 else if (noise >= 93 && noise < 96) VISUAL_MAP[r][c] = 8;
-                else if (noise == 96) VISUAL_MAP[r][c] = 1; // the odd mossy boulder
                 else if (noise == 97 && screen_wasteland) VISUAL_MAP[r][c] = 10;
             } else if (current_biome == BIOME_DESERT) {
                 VISUAL_MAP[r][c] = 4;
@@ -671,6 +669,19 @@ void GenerateProceduralScreen(int index) {
     RecordCurrentScreenOnMap();
     SaveSaveFileToDisk();
     SpawnWorldLife();
+    // The odd loose rock in prairies and mossy boulder in forests, to mine in a pinch.
+    // Placed after the wells, cabins and herds have their spots, so a rock never
+    // moves a ruin away from the repairs saved for it.
+    if (current_biome == BIOME_PRAIRIE || current_biome == BIOME_FOREST) {
+        for (int r = 4; r < MAP_SIZE - 4; r++) for (int c = 4; c < MAP_SIZE - 4; c++) {
+            if (VISUAL_MAP[r][c] != 0 || (unsigned)RainHash(index * 7919 + r * MAP_SIZE + c) % 100u != 0) continue;
+            if (VillageBlocksAt(c, r) || HighwayAt(c, r) || FootpathAt(c, r)) continue;
+            int clear = 1, px, py, kind, face; fx bx, by;
+            for (int i = 0; clear && WorldPropTile(i, &px, &py, &kind); i++) clear = abs(px - c) > 4 || abs(py - r) > 4;
+            for (int i = 0; clear && WorldBeastInfo(i, &bx, &by, &kind, &face); i++) clear = abs(FxTrunc(bx) - c) > 1 || abs(FxTrunc(by) - r) > 1;
+            if (clear) VISUAL_MAP[r][c] = 1;
+        }
+    }
 }
 
 // Daily routines: villagers sweep, work a furrow, fetch water or stop by a
