@@ -351,11 +351,11 @@ int TryClimbCliff(void) {
     int side = CliffSide(c, r), dx = side == 2 ? 1 : side == 8 ? -1 : 0, dy = side == 4 ? 1 : side == 1 ? -1 : 0;
     fx cost = FxMul(max_stamina, FX(0.35));
     if (ToolEquipped("Pickaxe")) return 0; // pickaxe in hand: mine, never climb
-    if (!ToolEquipped("Climbing Gear")) {
-        if (HasInventoryItem("Climbing Gear")) { strcpy(arpg_action_log, "CLIFF: Equip the Climbing Gear in the inventory to climb."); return 1; }
-        if (HasInventoryItem("Rope") && HasInventoryItem("Grappling Hook")) { strcpy(arpg_action_log, "CLIFF: Combine the Rope and the Grappling Hook in the inventory (select one, press 7 or R3) into Climbing Gear, then equip it."); return 1; }
+    if (!ToolEquipped("Climbing Gear")) { // just a hint: X still chops, mines or talks
+        if (HasInventoryItem("Climbing Gear")) { strcpy(arpg_action_log, "CLIFF: Equip the Climbing Gear in the inventory to climb."); return 0; }
+        if (HasInventoryItem("Rope") && HasInventoryItem("Grappling Hook")) { strcpy(arpg_action_log, "CLIFF: Combine the Rope and the Grappling Hook in the inventory (select one, press 7 or R3) into Climbing Gear, then equip it."); return 0; }
         strcpy(arpg_action_log, "CLIFF: Too sheer to climb by hand. A Rope and a Grappling Hook, combined into Climbing Gear, would get you up.");
-        return 1;
+        return 0;
     }
     if (player_stamina < cost) { strcpy(arpg_action_log, "CLIFF: You're too winded to climb. Catch your breath first."); return 1; }
     player_stamina -= cost;

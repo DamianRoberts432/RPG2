@@ -185,7 +185,7 @@ void HandleContextInteract(void) {
         return;
     }
 
-    if (target_tile == 1 && IsCliffTile(target_x, target_y)) { strcpy(arpg_action_log, "CLIFF: This rock face is far too solid to mine."); return; }
+    if (target_tile == 1 && IsCliffTile(target_x, target_y)) { if (has_pickaxe) strcpy(arpg_action_log, "CLIFF: This rock face is far too solid to mine."); return; }
     if (target_tile == 1 || target_tile == 3) {
         if (has_pickaxe) {
             if (!ToolTire(TOOL_MINE_STAMINA)) return;
