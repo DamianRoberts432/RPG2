@@ -127,7 +127,7 @@ void HandleContextInteract(void) {
     else if (player_facing == FACE_DOWN) fy += 1;
     else if (player_facing == FACE_LEFT) fpx -= 1;
     else if (player_facing == FACE_RIGHT) fpx += 1;
-    if (!in_cave && (TryFarmPlot(fpx, fy) || TryFarmPlot(px, py))) return;
+    if (!in_cave && (TryFarmPlot(FxTrunc(player_x + facing_x), FxTrunc(player_y + facing_y)) || TryFarmPlot(fpx, fy) || TryFarmPlot(px, py))) return;
 
     int target_x = -1, target_y = -1;
     uint8_t target_tile = 0;
@@ -135,7 +135,7 @@ void HandleContextInteract(void) {
     // 1. Check tile directly in front of player
     if (fpx >= 0 && fpx < MAP_SIZE && fy >= 0 && fy < MAP_SIZE) {
         uint8_t t = VISUAL_MAP[fy][fpx];
-        if (t == 11 || t == 3 || (t == 1 && fpx > 0 && fpx < MAP_SIZE - 1 && fy > 0 && fy < MAP_SIZE - 1)) {
+        if (t == 11 || t == 3 || (t == 1 && !IsCliffTile(fpx, fy) && fpx > 0 && fpx < MAP_SIZE - 1 && fy > 0 && fy < MAP_SIZE - 1)) {
             target_x = fpx;
             target_y = fy;
             target_tile = t;
@@ -145,7 +145,7 @@ void HandleContextInteract(void) {
     // 2. Check current player tile if facing was not interactable
     if (target_tile == 0 && px >= 0 && px < MAP_SIZE && py >= 0 && py < MAP_SIZE) {
         uint8_t t = VISUAL_MAP[py][px];
-        if (t == 11 || t == 3 || (t == 1 && px > 0 && px < MAP_SIZE - 1 && py > 0 && py < MAP_SIZE - 1)) {
+        if (t == 11 || t == 3 || (t == 1 && !IsCliffTile(px, py) && px > 0 && px < MAP_SIZE - 1 && py > 0 && py < MAP_SIZE - 1)) {
             target_x = px;
             target_y = py;
             target_tile = t;
@@ -160,7 +160,7 @@ void HandleContextInteract(void) {
             int ay = adj[i][1];
             if (ax >= 0 && ax < MAP_SIZE && ay >= 0 && ay < MAP_SIZE) {
                 uint8_t t = VISUAL_MAP[ay][ax];
-                if (t == 11 || t == 3 || (t == 1 && ax > 0 && ax < MAP_SIZE - 1 && ay > 0 && ay < MAP_SIZE - 1)) {
+                if (t == 11 || t == 3 || (t == 1 && !IsCliffTile(ax, ay) && ax > 0 && ax < MAP_SIZE - 1 && ay > 0 && ay < MAP_SIZE - 1)) {
                     target_x = ax;
                     target_y = ay;
                     target_tile = t;
@@ -185,7 +185,7 @@ void HandleContextInteract(void) {
         return;
     }
 
-    if (target_tile == 1 && IsCliffTile(target_x, target_y)) { strcpy(arpg_action_log, "CLIFF: This rock face is far too solid to mine."); return; }
+    if (target_tile == 1 && IsCliffTile(target_x, target_y)) { if (has_pickaxe) strcpy(arpg_action_log, "CLIFF: This rock face is far too solid to mine."); return; }
     if (target_tile == 1 || target_tile == 3) {
         if (has_pickaxe) {
             if (!ToolTire(TOOL_MINE_STAMINA)) return;

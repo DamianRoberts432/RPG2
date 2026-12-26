@@ -127,7 +127,8 @@ static const char *ItemBlurb(const char *name) {
     if (strcmp(name, "Fish") == 0 || strcmp(name, "Apple") == 0 || strcmp(name, "Turnip") == 0 || strcmp(name, "Carrot") == 0) return "Eat to restore health.";
     if (strcmp(name, "Iron Ore") == 0) return "Rust-specked ore from an iron vein. Elysium's blacksmith needs it.";
     if (strcmp(name, "Hoe") == 0) return "Equip it; in build mode (B) X on bare grass near a home tills a farm plot.";
-    if (strcmp(name, "Rope") == 0 || strcmp(name, "Grappling Hook") == 0) return "Equip the Grappling Hook with a Rope in your pack; X facing a mountain cliff climbs it.";
+    if (strcmp(name, "Rope") == 0 || strcmp(name, "Grappling Hook") == 0) return "Select it and press 7 (R3 on a pad) to combine Rope + Grappling Hook into Climbing Gear.";
+    if (strcmp(name, "Climbing Gear") == 0) return "Equip it, then X facing a cliff climbs up. The Pickaxe mines instead.";
     if (strcmp(name, "Wood Cart") == 0) return "Equip it to deploy it behind you: wood and stone weigh a quarter as much, villagers ask for bigger hauls. Stays out until unequipped.";
     if (strcmp(name, "Hammer") == 0) return "Equip it; in build mode (B) X feeds Wood and Stone into a ruined cabin, or marks out your house.";
     if (strcmp(name, "Shovel") == 0) return "Equip it; in build mode (B) X rebuilds an old well with Stone and Wood, or digs and fills paths.";
@@ -485,7 +486,7 @@ void DrawTabbedMenuOverlay(HDC hdc) {
         }
 
         SetTextColor(hdc, RGB(255, 180, 60));
-        const char *actions = "ACTIONS: [1] Equip  [3] Campfire  [4] Drop  [5] Sort  [H] Eat";
+        const char *actions = "ACTIONS: [1] Equip  [3] Campfire  [4] Drop  [5] Sort  [7] Combine  [H] Eat";
         TextOut(hdc, 80, 515, actions, (int)strlen(actions));
         SetTextColor(hdc, RGB(160, 170, 180));
         TextOut(hdc, 80, 531, "Use UP/DOWN ARROWS or D-PAD to select inventory items.", 54);

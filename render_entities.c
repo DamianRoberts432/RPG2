@@ -170,7 +170,8 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
         MoveToEx(hdc, gx, gy, NULL); LineTo(hdc, sx + hx, sy + hy);
         HBRUSH head = CreateSolidBrush(RGB(175, 180, 188)); HGDIOBJ prev_b = SelectObject(hdc, head);
         SelectObject(hdc, GetStockObject(BLACK_PEN));
-        Ellipse(hdc, sx + hx - 4, sy + hy - 4, sx + hx + 4, sy + hy + 4);
+        POINT blade[4] = { { sx + hx - ts, sy + hy - 4 }, { sx + hx + ts * 6, sy + hy - 7 }, { sx + hx + ts * 6, sy + hy + 5 }, { sx + hx - ts, sy + hy + 2 } }; // a wedge blade on the haft, not a disc
+        Polygon(hdc, blade, 4);
         SelectObject(hdc, prev_b); SelectObject(hdc, prev_p); DeleteObject(head); DeleteObject(p);
     } else if (shown_weapon == WEAPON_SWORD) {
         HPEN p = CreatePen(PS_SOLID, 2, RGB(200, 210, 220)); HGDIOBJ prev_p = SelectObject(hdc, p);
