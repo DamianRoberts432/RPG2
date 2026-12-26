@@ -350,7 +350,7 @@ int TryClimbCliff(void) {
     if (!IsCliffTile(c, r)) return 0;
     int side = CliffSide(c, r), dx = side == 2 ? 1 : side == 8 ? -1 : 0, dy = side == 4 ? 1 : side == 1 ? -1 : 0;
     fx cost = FxMul(max_stamina, FX(0.35));
-    if (ToolEquipped("Pickaxe") || ToolEquipped("Axe")) return 0; // another tool in hand: mine or chop, never climb
+    if (ToolEquipped("Pickaxe")) return 0; // pickaxe in hand: mine, never climb
     if (!ToolEquipped("Climbing Gear")) {
         if (HasInventoryItem("Climbing Gear")) { strcpy(arpg_action_log, "CLIFF: Equip the Climbing Gear in the inventory to climb."); return 1; }
         if (HasInventoryItem("Rope") && HasInventoryItem("Grappling Hook")) { strcpy(arpg_action_log, "CLIFF: Combine the Rope and the Grappling Hook in the inventory (select one, press 7 or R3) into Climbing Gear, then equip it."); return 1; }
