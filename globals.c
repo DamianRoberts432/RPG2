@@ -106,6 +106,7 @@ int selected_creation_field = 0;
 int creation_name_letter_cursor = 0; // 0-55 = A-Z, a-z, space, period, hyphen, apostrophe
 
 int gold_count = 150;
+int silver_count = 0; // loose change, always 0-3: four silver make a gold
 fx player_stamina = FX(100.0); fx max_stamina = FX(100.0);
 // Frames (at ~60fps) the hero must stand still before stamina is allowed to
 // regenerate back past the 30% "winded" threshold - see UpdateGamePhysics.

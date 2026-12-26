@@ -29,6 +29,7 @@ void RememberChoppedAppleTree(int x, int y) {
 }
 
 int chop_frame = 0;
+int mine_frame = 0; // pickaxe swing shown after a strike, visual only
 static int chop_tx, chop_ty;
 static fx chop_px, chop_py;
 
@@ -49,6 +50,7 @@ static void FellTree(int tx, int ty) {
 
 // One step of a chop in progress: each strike lands at the end of a swing, the third fells the tree.
 void UpdateTreeChop(void) {
+    if (mine_frame > 0) mine_frame--;
     if (chop_frame <= 0) return;
     if (in_cave || VISUAL_MAP[chop_ty][chop_tx] != 11) { chop_frame = 0; return; }
     if (FxAbs(player_x - chop_px) > FX(0.05) || FxAbs(player_y - chop_py) > FX(0.05) || hero_hop_frame > 0) {
@@ -189,6 +191,8 @@ void HandleContextInteract(void) {
     if (target_tile == 1 || target_tile == 3) {
         if (has_pickaxe) {
             if (!ToolTire(TOOL_MINE_STAMINA)) return;
+            mine_frame = MINE_SWING;
+            SetHeroFacing8(FxI(target_x) + FX(0.5) - player_x, FxI(target_y) + FX(0.5) - player_y);
             SpawnTreeDebris(FxI(target_x), FxI(target_y));
             int iron = IronVeinAt(target_x, target_y) ? 1 + rand() % 2 : 0;
             int gained_stone = iron ? 1 : 2 + (rand() % 3);
