@@ -116,9 +116,15 @@ void SpawnWorldLife(void) {
         if (LifeRand() % 2) AddHerd(BEAST_COW, 3 + (int)(LifeRand() % 2));
         if (LifeRand() % 3 == 0) AddHerd(BEAST_HORSE, 2 + (int)(LifeRand() % 2));
         if (night && LifeRand() % 3 == 0) AddHerd(BEAST_WOLF, 2);
+        if (LifeRand() % 4 == 0) AddHerd(BEAST_FOX, 1);
+        if (LifeRand() % (night ? 2 : 4) == 0) AddHerd(BEAST_COYOTE, 2);
+        break;
+    case BIOME_DESERT:
+        if (LifeRand() % (night ? 2 : 4) == 0) AddHerd(BEAST_COYOTE, 2);
         break;
     case BIOME_FOREST: case BIOME_TUNDRA: case BIOME_MOUNTAIN:
         if (LifeRand() % (night ? 2 : 3) == 0) AddHerd(BEAST_WOLF, 2 + (int)(LifeRand() % 2));
+        if (current_biome == BIOME_FOREST && LifeRand() % 3 == 0) AddHerd(BEAST_FOX, 1);
         break;
     case BIOME_OASIS: case BIOME_BEACH:
         if (LifeRand() % 3 == 0) AddHerd(BEAST_HORSE, 2);
@@ -404,17 +410,22 @@ void DrawWildlife(HDC hdc) {
             Ell(hdc, x + 18 * f - 1, y - 34, x + 18 * f + 2, y - 31, mane); // eye
             Line(hdc, x + 9 * f, y - 24, x + 14 * f, y - 37, mane, 2);  // mane
             Line(hdc, x - 15 * f, y - 22, x - 19 * f, y - 10, mane, 3); // tail
-        } else {
-            COLORREF fur = RGB(118, 118, 124), dark = RGB(60, 60, 66);
+        } else { // wolf, fox or coyote: one shape, swapped palettes
+            int fox = b->kind == BEAST_FOX, coy = b->kind == BEAST_COYOTE;
+            COLORREF fur = fox ? RGB(168, 94, 50) : coy ? RGB(146, 132, 108) : RGB(118, 118, 124), dark = fox ? RGB(64, 40, 30) : coy ? RGB(86, 74, 60) : RGB(60, 60, 66);
+            COLORREF eye = fox ? RGB(52, 36, 24) : coy ? RGB(186, 150, 70) : RGB(230, 180, 40);
             DrawSoftShadow(hdc, x, y, 13, 4, 70);
             for (int k = 0; k < 4; k++) { int lx = x + (k < 2 ? -8 : 6) + (k & 1) * 2; Line(hdc, lx, y - 7, lx + (k & 1 ? step : -step) * 2, y, dark, 2); }
             Ell(hdc, x - 11, y - 15, x + 11, y - 6, fur);
             POINT head[3] = { { x + 8 * f, y - 18 }, { x + 20 * f, y - 12 }, { x + 9 * f, y - 9 } };
             Poly(hdc, head, 3, fur);
-            Ell(hdc, x + 12 * f - 1, y - 16, x + 12 * f + 2, y - 13, RGB(230, 180, 40)); // eye
+            Ell(hdc, x + 12 * f, y - 15, x + 12 * f + 2, y - 13, eye); // a small eye
             POINT ear[3] = { { x + 9 * f, y - 17 }, { x + 10 * f, y - 23 }, { x + 13 * f, y - 16 } };
             Poly(hdc, ear, 3, dark);
-            Line(hdc, x - 10 * f, y - 12, x - 19 * f, y - 7, fur, 3); // tail held low
+            if (fox) { // a full brush of a tail with a white tip
+                POINT tail[4] = { { x - 10 * f, y - 13 }, { x - 17 * f, y - 15 }, { x - 23 * f, y - 9 }, { x - 12 * f, y - 8 } };
+                Poly(hdc, tail, 4, fur); Ell(hdc, x - 25 * f - 2, y - 12, x - 21 * f + 2, y - 7, RGB(232, 226, 214));
+            } else Line(hdc, x - 10 * f, y - 12, x - 19 * f, y - 7, fur, coy ? 4 : 3); // tail held low
         }
     }
 }

@@ -418,6 +418,7 @@ extern int current_screen_index;
 extern int screen_grid_x, screen_grid_y;
 extern int meta_grid_x, meta_grid_y;
 extern BiomeType current_biome;
+extern int screen_wasteland; // this screen is a small wasteland of dead trees
 extern int current_settlement_type;
 extern int pending_forced_biome;
 
@@ -518,6 +519,7 @@ extern int cam_y;
 #include "update.h"
 #include "sound.h"
 #include "palette.h"
+#include "devhud.h"
 #include "worldgen.h"
 #include "story.h"
 #include "townsfolk.h"

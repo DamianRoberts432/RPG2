@@ -468,14 +468,25 @@ void GenerateProceduralScreen(int index) {
     // the ones logged on the map.
     srand((unsigned int)(0x51A7u + index * 313u) ^ ((unsigned int)current_biome * 2654435761u));
 
+    int near_desert = 0, near_cold = 0;
+    for (int s = 0; s < 4; s++) {
+        int nx = grid_c + (s == 1) - (s == 3), ny = grid_r + (s == 2) - (s == 0);
+        if (nx < 0 || ny < 0 || nx >= META_GRID_SIZE || ny >= META_GRID_SIZE) continue;
+        int nb = WorldBiomeAt(nx, ny);
+        near_desert |= nb == BIOME_DESERT || nb == BIOME_OASIS; near_cold |= nb == BIOME_TUNDRA;
+    }
+    // Wastelands: now and then a forest or prairie beside desert or tundra is a small
+    // patch of dead trees on dry, sandy ground.
+    screen_wasteland = (current_biome == BIOME_FOREST || current_biome == BIOME_PRAIRIE) && (near_desert || near_cold) && (unsigned)RainHash(index * 31 + 7) % 3u == 0;
     for (int r = 0; r < MAP_SIZE; r++) {
         for (int c = 0; c < MAP_SIZE; c++) {
             VISUAL_MAP[r][c] = 0; int noise = rand() % 100;
 
             if (current_biome == BIOME_PRAIRIE) {
                 if (noise < 12) VISUAL_MAP[r][c] = 11;
-                else if (noise < 15) VISUAL_MAP[r][c] = 10;
+                else if (noise < 15) VISUAL_MAP[r][c] = near_desert || screen_wasteland ? 10 : 0; // sand only toward a desert
                 else if (noise < 18) VISUAL_MAP[r][c] = 2;
+                else if (noise < 19) VISUAL_MAP[r][c] = 1; // the odd loose rock
             } else if (current_biome == BIOME_GRASSLANDS) {
                 if (noise < 30) VISUAL_MAP[r][c] = 6;
                 else if (noise < 36) VISUAL_MAP[r][c] = 2;
@@ -497,6 +508,8 @@ void GenerateProceduralScreen(int index) {
                 if (grove ? noise < 30 : noise < 3) VISUAL_MAP[r][c] = 11;
                 else if (noise >= 90 && noise < 93) VISUAL_MAP[r][c] = 2;
                 else if (noise >= 93 && noise < 96) VISUAL_MAP[r][c] = 8;
+                else if (noise == 96) VISUAL_MAP[r][c] = 1; // the odd mossy boulder
+                else if (noise == 97 && screen_wasteland) VISUAL_MAP[r][c] = 10;
             } else if (current_biome == BIOME_DESERT) {
                 VISUAL_MAP[r][c] = 4;
                 if (noise < 6) VISUAL_MAP[r][c] = 7;

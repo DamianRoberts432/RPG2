@@ -125,7 +125,7 @@ static void BuildCausticSheet(HDC hdc) { // the PC copy: one sheet of the masks 
         for (int t = 0; t < CAUSTIC_TILES; t++)
             for (int y = 0; y < TILE_HEIGHT; y++)
                 for (int x = 0; x < TILE_WIDTH; x++)
-                    *p++ = (caustic_mask[f][t][y][x >> 3] >> (x & 7)) & 1 ? 0x5AA6EEu : 0xFF00FFu;
+                    *p++ = (caustic_mask[f][t][y][x >> 3] >> (x & 7)) & 1 ? 0x5C94BCu : 0xFF00FFu; // a soft light web, not bright lines
     caustic_dc = CreateCompatibleDC(hdc);
     SelectObject(caustic_dc, b);
 }
@@ -137,22 +137,79 @@ fx WaveAt(fx x, fx y, fx t) {
     return FxSinTurn(FxTurn64(a)) / 2 + FxSinTurn(FxTurn64(b)) / 2;
 }
 
+// Water depth: how many tiles each water tile lies from the shore (0-3), worked
+// out once per screen into a byte map.
+static uint8_t water_depth[MAP_SIZE][MAP_SIZE];
+static int water_depth_for = -1;
+static int WaterDepthAt(int c, int r) {
+    if (c < 0 || r < 0 || c >= MAP_SIZE || r >= MAP_SIZE) return 3;
+    if (water_depth_for != current_screen_index) {
+        for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) {
+            int d = 0;
+            if (VISUAL_MAP[y][x] == 12) for (d = 1; d < 4; d++) { // grow a square ring until it touches land
+                int land = 0;
+                for (int k = -d; k <= d && !land; k++) {
+                    static const int sgn[2] = { -1, 1 };
+                    for (int s = 0; s < 2 && !land; s++) {
+                        int ax = x + k, ay = y + sgn[s] * d, bx = x + sgn[s] * d, by = y + k;
+                        land = (ax >= 0 && ay >= 0 && ax < MAP_SIZE && ay < MAP_SIZE && VISUAL_MAP[ay][ax] != 12)
+                            || (bx >= 0 && by >= 0 && bx < MAP_SIZE && by < MAP_SIZE && VISUAL_MAP[by][bx] != 12);
+                    }
+                }
+                if (land) break;
+            }
+            water_depth[y][x] = (uint8_t)(d > 3 ? 3 : d);
+        }
+        water_depth_for = current_screen_index;
+    }
+    return VISUAL_MAP[r][c] == 12 ? water_depth[r][c] : 0;
+}
+// A tile corner's depth: the four tiles that meet there, out of 12.
+static int WaterCornerDepth(int c, int r) { return WaterDepthAt(c - 1, r - 1) + WaterDepthAt(c, r - 1) + WaterDepthAt(c - 1, r) + WaterDepthAt(c, r); }
+static TRIVERTEX WaterVertex(int x, int y, int depth) {
+    // Layer 1, the bed: the sandy, weedy floor shows through shallow water.
+    // Layer 2, the body: deeper water covers it, mixed by depth like a see-through layer.
+    COLORREF shallow = PalColor(RGB(96, 156, 140)), deep = PalColor(RGB(26, 74, 140));
+    int k = depth > 12 ? 12 : depth;
+    TRIVERTEX v = { x, y, (COLOR16)((GetRValue(shallow) * (12 - k) + GetRValue(deep) * k) / 12 << 8),
+                    (COLOR16)((GetGValue(shallow) * (12 - k) + GetGValue(deep) * k) / 12 << 8),
+                    (COLOR16)((GetBValue(shallow) * (12 - k) + GetBValue(deep) * k) / 12 << 8), 0 };
+    return v;
+}
+
 void DrawFlowingRiver(HDC hdc, int sx, int sy, int tile_seed) {
     int c = tile_seed % MAP_SIZE, r = tile_seed / MAP_SIZE;
-    HBRUSH b = CreateSolidBrush(RGB(38, 132, 226)); HGDIOBJ old = SelectObject(hdc, b), op = SelectObject(hdc, GetStockObject(NULL_PEN));
-    POINT water[] = { {sx, sy}, {sx + TILE_WIDTH / 2, sy + TILE_HEIGHT / 2}, {sx, sy + TILE_HEIGHT}, {sx - TILE_WIDTH / 2, sy + TILE_HEIGHT / 2} };
-    Polygon(hdc, water, 4);
-    SelectObject(hdc, op); SelectObject(hdc, old); DeleteObject(b);
+    // Gouraud-shaded diamond (VDP1 does this per polygon for free): each corner
+    // takes its colour from how deep the water is there.
+    TRIVERTEX v[4] = { WaterVertex(sx, sy, WaterCornerDepth(c, r)), WaterVertex(sx + TILE_WIDTH / 2, sy + TILE_HEIGHT / 2, WaterCornerDepth(c + 1, r)),
+                       WaterVertex(sx, sy + TILE_HEIGHT, WaterCornerDepth(c + 1, r + 1)), WaterVertex(sx - TILE_WIDTH / 2, sy + TILE_HEIGHT / 2, WaterCornerDepth(c, r + 1)) };
+    GRADIENT_TRIANGLE tri[2] = { { 0, 1, 2 }, { 0, 2, 3 } };
+    GradientFill(hdc, v, 4, tri, 2, GRADIENT_FILL_TRIANGLE);
+    HGDIOBJ op = SelectObject(hdc, GetStockObject(NULL_PEN));
     if (!caustic_dc) BuildCausticSheet(hdc);
     if (caustic_dc) {
         int f = (int)(GetTickCount() / 220 % CAUSTIC_FRAMES), k = (f * CAUSTIC_PERIOD + r % CAUSTIC_PERIOD) * CAUSTIC_PERIOD + c % CAUSTIC_PERIOD;
         TransparentBlt(hdc, sx - TILE_WIDTH / 2, sy, TILE_WIDTH, TILE_HEIGHT, caustic_dc, 0, k * TILE_HEIGHT, TILE_WIDTH, TILE_HEIGHT, RGB(255, 0, 255));
     }
-    if ((tile_seed + current_screen_index * 17) % 3 == 0) {
-        HBRUSH fish = CreateSolidBrush(RGB(230, 220, 150)); HGDIOBJ prev = SelectObject(hdc, fish);
-        POINT shape[] = { {sx + 3, sy + 13}, {sx + 10, sy + 10}, {sx + 10, sy + 16} };
-        Polygon(hdc, shape, 3); SelectObject(hdc, prev); DeleteObject(fish);
+    // Layer 3, the surface: a few short sky glints drift across the deeper water.
+    int depth = WaterDepthAt(c, r);
+    unsigned h = (unsigned)RainHash(tile_seed * 37 + current_screen_index * 17);
+    DWORD now = GetTickCount();
+    if (depth >= 2 && h % 4u == 0) {
+        int t = (int)((now / 90 + h) % 40u), gx = sx - 14 + t * 28 / 40, gy = sy + 6 + (int)(h / 4u % 12u);
+        HPEN gp = CreatePen(PS_SOLID, 1, RGB(205, 225, 238)); HGDIOBJ prev = SelectObject(hdc, gp);
+        MoveToEx(hdc, gx, gy, NULL); LineTo(hdc, gx + 3 + (int)(h % 3u), gy);
+        SelectObject(hdc, prev); DeleteObject(gp);
     }
+    // Now and then a fish's dark shape glides under the surface, never a yellow mark.
+    if (depth >= 1 && h % 13u == 1u) {
+        int dir = h & 64 ? 1 : -1, fx_ = sx + dir * (FxTrunc(FxSinTurn((uint32_t)(now / 16 + h) << 20) * 8)), fy = sy + TILE_HEIGHT / 2;
+        HBRUSH fb = CreateSolidBrush(RGB(22, 52, 84)); HGDIOBJ prev = SelectObject(hdc, fb);
+        Ellipse(hdc, fx_ - 4, fy - 2, fx_ + 4, fy + 2);
+        POINT tail[3] = { { fx_ - dir * 3, fy }, { fx_ - dir * 7, fy - 2 }, { fx_ - dir * 7, fy + 2 } };
+        Polygon(hdc, tail, 3); SelectObject(hdc, prev); DeleteObject(fb);
+    }
+    SelectObject(hdc, op);
 }
 
 // Foam: a white band along every edge where water meets land, breathing in and out with the swell.
@@ -308,6 +365,7 @@ static fx SaplingGrowth(int tile_seed) { // young pines grow from half size to f
     return world_tick >= full_at ? FxI(1) : FX(0.5) + FxMul(FX(0.4), FxDiv(world_tick, full_at));
 }
 static int TreeKind(int tile_seed) {
+    if (screen_wasteland) return TREE_BARE; // dead trees in a wasteland
     if (IsWillowTree(tile_seed)) return TREE_WILLOW;
     if (IsDeciduousTree(tile_seed)) return current_season == SEASON_WINTER ? TREE_BARE : TREE_LEAFY;
     return tile_seed % 2 != 0 && SaplingGrowth(tile_seed) < FxI(1) ? TREE_SAPLING : TREE_PINE;
@@ -427,20 +485,25 @@ void DrawLowPolyTree(HDC hdc, int sx, int sy, int tile_seed) {
 
     int deciduous = IsDeciduousTree(tile_seed);
     int willow = kind == TREE_WILLOW;
-    if (willow) { // a low dome with long strands hanging to the ground, swinging with the wind
+    if (willow) { // a light green crown with a curtain of long strands hanging almost to the ground, swinging with the wind
         int leafy = current_season != SEASON_WINTER;
-        HBRUSH wb = CreateSolidBrush(leafy ? RGB(85, 135, 55) : RGB(110, 95, 70)); HGDIOBJ prev = SelectObject(hdc, wb);
         HGDIOBJ prev_pen = SelectObject(hdc, GetStockObject(NULL_PEN));
-        Ellipse(hdc, sx - 19, sy - 14, sx + 19, sy + 8);
-        SelectObject(hdc, prev_pen); SelectObject(hdc, prev); DeleteObject(wb);
-        HPEN sp = CreatePen(PS_SOLID, 2, leafy ? RGB(115, 170, 75) : RGB(130, 115, 85)); prev_pen = SelectObject(hdc, sp);
+        HBRUSH wb = CreateSolidBrush(leafy ? RGB(100, 150, 72) : RGB(130, 118, 86)), lb = CreateSolidBrush(leafy ? RGB(160, 206, 112) : RGB(172, 160, 122));
+        HGDIOBJ prev = SelectObject(hdc, wb);
+        Ellipse(hdc, sx - 15, sy - 14, sx + 15, sy + 16); // the shaded mass inside the curtain
+        SelectObject(hdc, lb); Ellipse(hdc, sx - 10, sy - 20, sx + 8, sy - 8); // sunlit crown
+        SelectObject(hdc, prev); SelectObject(hdc, prev_pen); DeleteObject(wb); DeleteObject(lb);
+        HPEN p1 = CreatePen(PS_SOLID, 2, leafy ? RGB(142, 194, 98) : RGB(142, 128, 92)), p2 = CreatePen(PS_SOLID, 1, leafy ? RGB(104, 156, 74) : RGB(118, 104, 78));
+        prev_pen = SelectObject(hdc, p1);
         int blow = wind_dir * 2;
-        for (int i = 0; i < 9; i++) {
-            int x0 = sx - 16 + i * 4, len = 14 + (tile_seed + i * 7) % 8;
+        for (int i = 0; i < 13; i++) { // strands arch out from the crown and fall like a fountain, longest at the sides
+            int x0 = sx - 18 + i * 3, y0 = sy - 12 + abs(i - 6), len = 20 + (tile_seed + i * 7) % 8 + abs(i - 6) / 2;
             int swing = blow + sway_lut[(sway_phase + i * 3) & 31] * (2 + abs(wind_dir)) / 2;
-            MoveToEx(hdc, x0, sy, NULL); LineTo(hdc, x0 + swing / 2, sy + len / 2); LineTo(hdc, x0 + swing, sy + len);
+            SelectObject(hdc, i & 1 ? p2 : p1);
+            MoveToEx(hdc, sx + (x0 - sx) / 4, sy - 17, NULL); LineTo(hdc, x0, y0);
+            LineTo(hdc, x0 + swing / 4, y0 + len / 3); LineTo(hdc, x0 + swing * 2 / 3, y0 + len * 2 / 3); LineTo(hdc, x0 + swing, y0 + len);
         }
-        SelectObject(hdc, prev_pen); DeleteObject(sp);
+        SelectObject(hdc, prev_pen); DeleteObject(p1); DeleteObject(p2);
     } else if (deciduous) {
         DrawDeciduousCanopy(hdc, sx, sy, tile_seed);
     } else if (tile_seed % 2 == 0) {
@@ -540,7 +603,7 @@ int GrassTuftHere(int c, int r) {
     int clump = ValueNoise2(FxI(c) / 5, FxI(r) / 5, 0x7F4Au + (uint32_t)current_screen_index) > FX(0.25);
     unsigned every = current_biome == BIOME_DESERT || current_biome == BIOME_BEACH ? (clump ? 6u : 24u) : (clump ? 2u : 9u);
     if (h % every) return 0;
-    return !FootpathAt(c, r) && !HighwayAt(c, r);
+    return !FootpathAt(c, r) && !HighwayAt(c, r) && !TileBlocksPlayer(FxI(c) + FX(0.5), FxI(r) + FX(0.5)); // never on a house, cabin or rock
 }
 void DrawGrassTuft(HDC hdc, int sx, int sy, int seed) {
     COLORREF a = RGB(150, 210, 90), b = RGB(120, 185, 75);
@@ -1256,7 +1319,7 @@ void DrawCanopyShadows(HDC hdc) {
             if (kind == TREE_SAPLING && h > 4) { h = 4 + FxTrunc((h - 4) * grow); w = FxTrunc(w * grow); }
             if (h > 0) h += tall;
             if ((kind == TREE_LEAFY || kind == TREE_WILLOW) && i >= 2) w = w * (90 + (int)((unsigned)RainHash(seed * 7 + i) % 21u)) / 100; // uneven leafy edge
-            hs[i] = h; ws[i] = i < 2 && kind != TREE_SAPLING ? w : w * 3 / 5; // a low sun narrows the canopy's shadow; the trunk keeps its width so it reads
+            hs[i] = h; ws[i] = i < 2 && kind != TREE_SAPLING ? w : w * 9 / 10; // the canopy's shadow is about as wide as the canopy
         }
         int height = hs[n - 1], bx = sx, by = sy + 22; // the trunk's foot
         fx len = FxMul(FX(1.6) + 2 * oy, FxI(height)); // long even at noon, like a low northern sun
