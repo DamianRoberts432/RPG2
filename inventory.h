@@ -36,6 +36,7 @@ void ClearLegendaryDrops(void);
 int HasInventoryItem(const char *name);
 int IsWorkTool(const char *name);
 int ToolEquipped(const char *name);
+void CombineSelectedItem(void);
 int CartDeployed(void);
 int NightVisionActive(void);
 int SilverWeaponEquipped(void);

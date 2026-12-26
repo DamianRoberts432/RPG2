@@ -28,8 +28,8 @@
 #define MAX_BUTTERFLIES 8
 #define DEBRIS_MAX 16
 #define MAX_CRITTERS 6
-#define MERCH_BASE_ITEMS 65
-#define MERCH_CAPACITY 72 // room for NewItem lines from the Update folder
+#define MERCH_BASE_ITEMS 85
+#define MERCH_CAPACITY 92 // room for NewItem lines from the Update folder
 #define MERCH_ITEMS merch_item_count
 extern int merch_item_count;
 #define MAX_BLOOD_MIST 48

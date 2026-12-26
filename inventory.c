@@ -101,7 +101,7 @@ void HandleInventoryPrimaryAction(void) {
     } else if (strcmp(item->name, "Peyote") == 0) {
         EatPeyote();
     } else if (strcmp(item->name, "Fish") == 0 || strcmp(item->name, "Apple") == 0 || strcmp(item->name, "Turnip") == 0 ||
-               strcmp(item->name, "Carrot") == 0 || UpdatedFoodHeal(item->name) > 0) {
+               strcmp(item->name, "Carrot") == 0 || UpdatedFoodHeal(item->name) > 0 || CropHeal(item->name) > 0) {
         ConsumeSelectedFood();
     } else if (strcmp(item->slot, "Weapon") == 0 || strcmp(item->slot, "Armor") == 0 || strcmp(item->slot, "Shield") == 0 ||
                strcmp(item->slot, "Ring") == 0 || IsClothingSlot(item->slot)) {
@@ -168,6 +168,7 @@ fx GetNamedItemWeight(const char *name) {
     if (strcmp(name, "Hammer") == 0 || strcmp(name, "Shovel") == 0) return FxI(2);
     if (strcmp(name, "Rope") == 0) return FxI(1);
     if (strcmp(name, "Grappling Hook") == 0) return FxI(2);
+    if (strcmp(name, "Climbing Gear") == 0) return FxI(4);
     if (strcmp(name, "Seeds") == 0) return FX(0.1);
     if (strcmp(name, "Turnip") == 0 || strcmp(name, "Carrot") == 0) return FX(0.5);
     if (strcmp(name, "Iron Ore") == 0) return CartDeployed() ? FX(0.2) : FX(0.8);
@@ -535,9 +536,27 @@ int NightVisionActive(void) {
 
 // Tools only work while equipped. Work tools share the hand; the cart and rope don't.
 int IsWorkTool(const char *name) {
-    static const char *const tools[6] = { "Pickaxe", "Fishing Pole", "Hoe", "Hammer", "Shovel", "Grappling Hook" };
-    for (int i = 0; i < 6; i++) if (!strcmp(name, tools[i])) return 1;
+    static const char *const tools[7] = { "Pickaxe", "Fishing Pole", "Hoe", "Hammer", "Shovel", "Grappling Hook", "Climbing Gear" };
+    for (int i = 0; i < 7; i++) if (!strcmp(name, tools[i])) return 1;
     return 0;
+}
+
+// Two items that make something new: select one in the inventory and press 5.
+void CombineSelectedItem(void) {
+    static const char *const recipe[][3] = { { "Rope", "Grappling Hook", "Climbing Gear" } };
+    if (player_item_count <= 0) return;
+    char a[32]; strcpy(a, player_inventory[selected_inv_index].name);
+    for (int i = 0; i < (int)(sizeof recipe / sizeof recipe[0]); i++)
+        for (int s = 0; s < 2; s++) if (!strcmp(a, recipe[i][s])) {
+            if (!HasInventoryItem(recipe[i][1 - s])) { snprintf(arpg_action_log, sizeof(arpg_action_log), "COMBINE: The %s goes with a %s.", a, recipe[i][1 - s]); return; }
+            for (int k = 0; k < 2; k++) for (int j = 0; j < player_item_count; j++)
+                if (!strcmp(player_inventory[j].name, recipe[i][k])) { player_inventory[j].is_equipped = 0; break; }
+            ConsumeMaterialFromInventory(recipe[i][0], 1); ConsumeMaterialFromInventory(recipe[i][1], 1);
+            AddStackableItem(recipe[i][2], "Tool", 1); RecalculateCarriedWeight();
+            snprintf(arpg_action_log, sizeof(arpg_action_log), "COMBINE: %s + %s = %s. Equip it to climb cliffs.", recipe[i][0], recipe[i][1], recipe[i][2]);
+            return;
+        }
+    strcpy(arpg_action_log, "COMBINE: That doesn't combine with anything you carry.");
 }
 
 int ToolEquipped(const char *name) {
@@ -558,6 +577,7 @@ void ConsumeSelectedFood(void) {
     InventoryItem *item = &player_inventory[selected_inv_index];
     int heal = strcmp(item->name, "Fish") == 0 ? 10 : strcmp(item->name, "Apple") == 0 ? 15 : strcmp(item->name, "Turnip") == 0 || strcmp(item->name, "Carrot") == 0 ? 12 : 0;
     if (heal == 0) heal = UpdatedFoodHeal(item->name);
+    if (heal == 0) heal = CropHeal(item->name);
     if (heal == 0) { strcpy(arpg_action_log, "Use a fish or apple to restore health."); return; }
     player_hp += FxI(heal);
     if (player_hp > max_player_hp) player_hp = max_player_hp;

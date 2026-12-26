@@ -263,8 +263,29 @@ MerchantItem merchant_catalog[MERCH_CAPACITY] = {
     { "Grappling Hook",  "Tool",     0, 120, 1, 1, RARITY_COMMON, 0 },
     // Build mode tools (see build.c): the hammer repairs cabins, the shovel wells and paths.
     { "Hammer",          "Tool",     0,  25, 1, 1, RARITY_COMMON, 0 },
-    { "Shovel",          "Tool",     0,  20, 1, 1, RARITY_COMMON, 0 }
+    { "Shovel",          "Tool",     0,  20, 1, 1, RARITY_COMMON, 0 },
     // Legendary items are never sold; they only drop from bosses (see HandleEnemyDamage).
+    // Seeds for every crop and fruit tree, and their food (see the crop table in farming.c).
+    { "Turnip Seeds", "Material", 0, 2, -1, 0, RARITY_COMMON, 0 },
+    { "Carrot Seeds", "Material", 0, 2, -1, 0, RARITY_COMMON, 0 },
+    { "Potato Seeds", "Material", 0, 3, -1, 0, RARITY_COMMON, 0 },
+    { "Cabbage Seeds", "Material", 0, 3, -1, 0, RARITY_COMMON, 0 },
+    { "Wheat Seeds", "Material", 0, 2, -1, 0, RARITY_COMMON, 0 },
+    { "Apple Seeds", "Material", 0, 8, -1, 0, RARITY_COMMON, 0 },
+    { "Pear Seeds", "Material", 0, 8, -1, 0, RARITY_COMMON, 0 },
+    { "Peach Seeds", "Material", 0, 9, -1, 0, RARITY_COMMON, 0 },
+    { "Orange Seeds", "Material", 0, 10, -1, 0, RARITY_COMMON, 0 },
+    { "Lemon Seeds", "Material", 0, 10, -1, 0, RARITY_COMMON, 0 },
+    { "Pecan Seeds", "Material", 0, 12, -1, 0, RARITY_COMMON, 0 },
+    { "Carrot", "Food", 0, 4, -1, 0, RARITY_COMMON, 0 },
+    { "Potato", "Food", 0, 4, -1, 0, RARITY_COMMON, 0 },
+    { "Cabbage", "Food", 0, 4, -1, 0, RARITY_COMMON, 0 },
+    { "Wheat", "Food", 0, 2, -1, 0, RARITY_COMMON, 0 },
+    { "Pear", "Food", 0, 3, -1, 0, RARITY_COMMON, 0 },
+    { "Peach", "Food", 0, 4, -1, 0, RARITY_COMMON, 0 },
+    { "Orange", "Food", 0, 5, -1, 0, RARITY_COMMON, 0 },
+    { "Lemon", "Food", 0, 4, -1, 0, RARITY_COMMON, 0 },
+    { "Pecan", "Food", 0, 3, -1, 0, RARITY_COMMON, 0 },
 };
 const char *villager_greetings[] = {
     "Good day, traveler!", "The road treats you kindly?", "Welcome to our village.",

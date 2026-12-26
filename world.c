@@ -350,12 +350,11 @@ int TryClimbCliff(void) {
     if (!IsCliffTile(c, r)) return 0;
     int side = CliffSide(c, r), dx = side == 2 ? 1 : side == 8 ? -1 : 0, dy = side == 4 ? 1 : side == 1 ? -1 : 0;
     fx cost = FxMul(max_stamina, FX(0.35));
-    if (HasInventoryItem("Rope") && HasInventoryItem("Grappling Hook") && !ToolEquipped("Grappling Hook")) {
-        strcpy(arpg_action_log, "CLIFF: Equip the Grappling Hook in the inventory to climb. The Rope just stays in your pack.");
-        return 1;
-    }
-    if (!HasInventoryItem("Rope") || !HasInventoryItem("Grappling Hook")) {
-        strcpy(arpg_action_log, "CLIFF: Too sheer to climb by hand. A Rope and a Grappling Hook would get you up. The merchant sells both.");
+    if (ToolEquipped("Pickaxe") || ToolEquipped("Axe")) return 0; // another tool in hand: mine or chop, never climb
+    if (!ToolEquipped("Climbing Gear")) {
+        if (HasInventoryItem("Climbing Gear")) { strcpy(arpg_action_log, "CLIFF: Equip the Climbing Gear in the inventory to climb."); return 1; }
+        if (HasInventoryItem("Rope") && HasInventoryItem("Grappling Hook")) { strcpy(arpg_action_log, "CLIFF: Combine the Rope and the Grappling Hook in the inventory (select one, press 5) into Climbing Gear, then equip it."); return 1; }
+        strcpy(arpg_action_log, "CLIFF: Too sheer to climb by hand. A Rope and a Grappling Hook, combined into Climbing Gear, would get you up.");
         return 1;
     }
     if (player_stamina < cost) { strcpy(arpg_action_log, "CLIFF: You're too winded to climb. Catch your breath first."); return 1; }
