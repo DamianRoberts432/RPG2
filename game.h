@@ -352,7 +352,7 @@ extern int current_menu_tab;
 extern int world_map_zoom; // 1 = whole world; 2/4/8 = closer view around the hero
 extern int selected_creation_field;
 extern int creation_name_letter_cursor;
-extern int gold_count;
+extern int gold_count, silver_count;
 extern fx player_stamina;
 extern fx max_stamina;
 extern fx player_mp, max_player_mp;
@@ -364,6 +364,11 @@ extern int stat_points, stat_spent[STAT_COUNT], stat_cursor, stat_assign_mode;
 int *StatByIndex(int i);
 void SpendStatPoint(void);
 int ShopPrice(int base);
+int PricedInSilver(const char *name, const char *slot); // food and seeds cost silver, the rest gold
+int PurseSilver(void);         // whole purse counted in silver
+int PaySilver(int s);          // 0 if you can't afford it
+void EarnSilver(int s);
+void PriceText(char *buf, int n, int silver);
 // 6-byte karma block: soul alignment, a life mark per boss type slain,
 // miasma (dark magic used), town heat (crimes) and grapevine (fame).
 #pragma pack(push, 1)
@@ -403,7 +408,8 @@ void StartHeroHop(int second);
 int HeroAfloat(void);
 // Felling a tree: three axe strikes while standing still; stepping away stops it.
 #define CHOP_SWING 12
-extern int chop_frame;
+extern int chop_frame, mine_frame;
+#define MINE_SWING 10
 void UpdateTreeChop(void);
 void HurtHero(fx dmg);
 void EnemyAttackHero(int e);

@@ -214,7 +214,7 @@ void DrawVendorShopOverlay(HDC hdc) {
     SelectObject(hdc, prev_font);
 
     SetTextColor(hdc, RGB(230, 230, 230));
-    char gold_line[48]; sprintf(gold_line, "Gold: %d", gold_count); TextOut(hdc, box.right - 110, box.top + 14, gold_line, (int)strlen(gold_line));
+    char gold_line[48]; sprintf(gold_line, "Gold: %d  Silver: %d", gold_count, silver_count); TextOut(hdc, box.right - 170, box.top + 14, gold_line, (int)strlen(gold_line));
 
     int row_y = box.top + 46;
     char row[160];
@@ -242,8 +242,9 @@ void DrawVendorShopOverlay(HDC hdc) {
             else if (offer->stock < 0) strcpy(stock_str, "many");
             else if (offer->stock > 0) sprintf(stock_str, "%d", offer->stock);
             else strcpy(stock_str, "OUT");
-            sprintf(row, "%s %-20s [%-9s] %5d gold  stock: %s", (i == merchant_selection) ? ">" : " ",
-                locked ? "???" : offer->name, rarity_tag, price, stock_str);
+            char pt[24]; PriceText(pt, sizeof(pt), PricedInSilver(offer->name, offer->slot) ? price : price * 4);
+            sprintf(row, "%s %-20s [%-9s] %8s  stock: %s", (i == merchant_selection) ? ">" : " ",
+                locked ? "???" : offer->name, rarity_tag, pt, stock_str);
             TextOut(hdc, box.left + 20, row_y, row, (int)strlen(row));
             row_y += 20;
         }
@@ -397,7 +398,7 @@ void DrawTabbedMenuOverlay(HDC hdc) {
         }
 
         SetTextColor(hdc, RGB(255, 215, 0));
-        sprintf(buf, "LUMBER: %d  STONE: %d  GOLD: %d", GetMaterialCount("Wood"), GetMaterialCount("Stone"), gold_count);
+        sprintf(buf, "LUMBER: %d  STONE: %d  GOLD: %d  SILVER: %d", GetMaterialCount("Wood"), GetMaterialCount("Stone"), gold_count, silver_count);
         TextOut(hdc, info_x, 264, buf, (int)strlen(buf));
         sprintf(buf, "WEIGHT: %s / %s", FxStr(current_payload_weight, 1), FxStr(CarryLimit(), 1)); TextOut(hdc, info_x, 280, buf, (int)strlen(buf));
 

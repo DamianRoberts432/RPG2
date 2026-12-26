@@ -24,6 +24,20 @@ int ShopPrice(int base) {
     return price < 1 ? 1 : price;
 }
 
+int PricedInSilver(const char *name, const char *slot) { return strcmp(name, "Fish") && (!strcmp(slot, "Food") || strstr(name, "Seeds")); }
+int PurseSilver(void) { return gold_count * 4 + silver_count; }
+void EarnSilver(int s) { int t = PurseSilver() + s; gold_count = t / 4; silver_count = t % 4; }
+int PaySilver(int s) {
+    if (PurseSilver() < s) return 0;
+    EarnSilver(-s);
+    return 1;
+}
+void PriceText(char *buf, int n, int silver) {
+    if (silver >= 4 && silver % 4) snprintf(buf, n, "%dg %ds", silver / 4, silver % 4);
+    else if (silver >= 4) snprintf(buf, n, "%dg", silver / 4);
+    else snprintf(buf, n, "%ds", silver);
+}
+
 void HandleVendorBuy(void) {
     if (!IsNearMerchant()) { strcpy(arpg_action_log, "MARKET: No vendor nearby."); return; }
     MerchantItem *offer = &merchant_catalog[merchant_selection];
@@ -32,7 +46,8 @@ void HandleVendorBuy(void) {
         strcpy(arpg_action_log, "MARKET: This treasure-hunt item is still a rumor to this merchant."); return;
     }
     if (MerchSeasonLocked(offer)) { strcpy(arpg_action_log, "MARKET: That one only comes in season."); return; }
-    if (offer->stock == 0 || gold_count < price) {
+    int in_silver = PricedInSilver(offer->name, offer->slot), cost = in_silver ? price : price * 4;
+    if (offer->stock == 0 || PurseSilver() < cost) {
         strcpy(arpg_action_log, "MARKET: Out of stock or not enough gold."); return;
     }
 
@@ -51,9 +66,10 @@ void HandleVendorBuy(void) {
         }
     }
     if (!added) { strcpy(arpg_action_log, "MARKET: Inventory full."); return; }
-    gold_count -= price;
+    PaySilver(cost);
     if (offer->stock > 0) offer->stock--;
-    sprintf(arpg_action_log, "MARKET: Bought %s for %d gold.", offer->name, price);
+    char pt[24]; PriceText(pt, sizeof(pt), cost);
+    sprintf(arpg_action_log, "MARKET: Bought %s for %s.", offer->name, pt);
 }
 
 // Buy tab: A / SPACE on an item opens a small Browse / Buy / Cancel menu.
@@ -98,11 +114,14 @@ void HandleVendorSell(void) {
     else {
         for (int i = 0; i < WEAPON_CATALOG_COUNT; i++) if (strcmp(item->name, weapon_catalog[i].name) == 0) price = weapon_catalog[i].price / 2;
     }
+    int in_silver = PricedInSilver(item->name, item->slot);
+    if (in_silver) price = strstr(item->name, "Seeds") ? 1 : 2; // crops and seeds sell for change
     int total = FxMulInt(price * item->quantity, EconomySellMult(item->name));
     if (total < 1) total = 1;
-    gold_count += total;
+    EarnSilver(in_silver ? total : total * 4);
     EconomyNoteSold(item->name, item->quantity);
-    sprintf(arpg_action_log, "MARKET: Sold %s for %d gold.", item->name, total);
+    char pt[24]; PriceText(pt, sizeof(pt), in_silver ? total : total * 4);
+    sprintf(arpg_action_log, "MARKET: Sold %s for %s.", item->name, pt);
     for (int i = selected_inv_index; i < player_item_count - 1; i++) player_inventory[i] = player_inventory[i + 1];
     player_item_count--;
     if (selected_inv_index >= player_item_count && player_item_count > 0) selected_inv_index = player_item_count - 1;

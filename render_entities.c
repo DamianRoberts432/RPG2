@@ -173,6 +173,17 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
         POINT blade[4] = { { sx + hx - ts, sy + hy - 4 }, { sx + hx + ts * 6, sy + hy - 7 }, { sx + hx + ts * 6, sy + hy + 5 }, { sx + hx - ts, sy + hy + 2 } }; // a wedge blade on the haft, not a disc
         Polygon(hdc, blade, 4);
         SelectObject(hdc, prev_b); SelectObject(hdc, prev_p); DeleteObject(head); DeleteObject(p);
+    } else if (mine_frame > 0) { // pickaxe: haft raised high, then driven down; a curved two-point head
+        int t = MINE_SWING - mine_frame, ts = wvx < FxI(0) ? -1 : 1, hx, hy;
+        if (t < 5) { hx = ts * (6 - t); hy = 2 - 4 * t; } else { hx = ts * (2 + 4 * (t - 5)); hy = -18 + 6 * (t - 5); }
+        int gx = sx + ts * 4, gy = sy + 10;
+        HPEN p = CreatePen(PS_SOLID, 3, RGB(135, 95, 60)); HGDIOBJ prev_p = SelectObject(hdc, p);
+        MoveToEx(hdc, gx, gy, NULL); LineTo(hdc, sx + hx, sy + hy);
+        HPEN ip = CreatePen(PS_SOLID, 2, RGB(150, 155, 165)); SelectObject(hdc, ip);
+        int dx = hy - (gy - sy), dy = (gx - sx) - hx, len = abs(dx) + abs(dy); if (len < 1) len = 1;
+        int px = dx * 8 / len, py = dy * 8 / len; // head lies across the haft
+        MoveToEx(hdc, sx + hx - px, sy + hy - py + 2, NULL); LineTo(hdc, sx + hx, sy + hy - 1); LineTo(hdc, sx + hx + px, sy + hy + py + 2);
+        SelectObject(hdc, prev_p); DeleteObject(p); DeleteObject(ip);
     } else if (shown_weapon == WEAPON_SWORD) {
         HPEN p = CreatePen(PS_SOLID, 2, RGB(200, 210, 220)); HGDIOBJ prev_p = SelectObject(hdc, p);
         if (sword_swipe_frame > 0) {

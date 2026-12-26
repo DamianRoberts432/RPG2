@@ -1257,7 +1257,7 @@ void DrawTownMenu(HDC hdc) {
     char line[200];
     if (town_menu == TM_BANK) snprintf(line, sizeof(line), "Gold: %d    Vault: %d", gold_count, bank_gold);
     else if (town_menu == TM_ALTAR) snprintf(line, sizeof(line), "%s (%s)    Favor: %d    Gold: %d", deity_names[TownDeity()], deity_kinds[TownDeity()], deity_favor[TownDeity()], gold_count);
-    else snprintf(line, sizeof(line), "Gold: %d", gold_count);
+    else snprintf(line, sizeof(line), "Gold: %d  Silver: %d", gold_count, silver_count);
     SetTextColor(hdc, RGB(230, 230, 230));
     TextOut(hdc, box.left + 20, box.top + 42, line, (int)strlen(line));
 

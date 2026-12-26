@@ -125,7 +125,7 @@ int SaveWorldMapState(void) {
          fwrite(player_name, sizeof(player_name), 1, f) == 1 &&
          fwrite(player_inventory, sizeof(InventoryItem), (size_t)player_item_count, f) == (size_t)player_item_count;
     // Town state: bank vault, Legendary quest and deity favor.
-    int32_t town[8] = { bank_gold, legendary_quest, legendary_quests_done, deity_favor[0], deity_favor[1], deity_favor[2], deity_favor[3], 0 };
+    int32_t town[8] = { bank_gold, legendary_quest, legendary_quests_done, deity_favor[0], deity_favor[1], deity_favor[2], deity_favor[3], silver_count };
     ok = ok && fwrite(town, sizeof(town), 1, f) == 1;
     ok = ok && fwrite(chests, sizeof(chests), 1, f) == 1;
     ok = ok && fwrite(farm_plots, sizeof(farm_plots), 1, f) == 1;
@@ -272,6 +272,7 @@ int LoadWorldMapState(void) {
     }
     if (has_town) {
         bank_gold = town[0] < 0 ? 0 : town[0];
+        silver_count = town[7] & 3;
         legendary_quest = (town[1] >= 0 && town[1] <= 2) ? town[1] : 0;
         legendary_quests_done = town[2] < 0 ? 0 : town[2];
         for (int i = 0; i < 4; i++) deity_favor[i] = town[3 + i];
