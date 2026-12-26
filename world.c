@@ -354,10 +354,7 @@ int TryGearSwing(void) {
     if (!ToolEquipped("Climbing Gear") || tool_mode != 1 || swing_frame > 0) return 0;
     int dx = facing_x > FX(0.3) ? 1 : facing_x < -FX(0.3) ? -1 : 0, dy = facing_y > FX(0.3) ? 1 : facing_y < -FX(0.3) ? -1 : 0;
     int c0 = FxTrunc(player_x), r0 = FxTrunc(player_y);
-    if ((!dx && !dy) || PlayerCanStandAt(FxI(c0 + dx) + FX(0.5), FxI(r0 + dy) + FX(0.5))) {
-        strcpy(arpg_action_log, "SWING: Nothing to swing across. Face a cliff, a gap or water (G: Climb mode).");
-        return 1;
-    }
+    if ((!dx && !dy) || PlayerCanStandAt(FxI(c0 + dx) + FX(0.5), FxI(r0 + dy) + FX(0.5))) return 0; // open ground: talk, enter, etc. as usual
     for (int k = 2; k <= 5; k++) {
         int c = c0 + dx * k, r = r0 + dy * k;
         if (c < 1 || r < 1 || c >= MAP_SIZE - 1 || r >= MAP_SIZE - 1) break;
