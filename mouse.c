@@ -215,6 +215,7 @@ int QuickWheelUpdate(WORD buttons) {
     int idx[4], n = WheelItems(idx);
     for (int k = 0; k < 4; k++) if ((pressed & dirs[k]) && k < n) { selected_inv_index = idx[k]; ConsumeSelectedFood(); }
     if (pressed & XINPUT_GAMEPAD_A) ToggleBuildMode();
+    if (pressed & XINPUT_GAMEPAD_Y) CycleToolMode();
     return 1;
 }
 int QuickWheelOpen(void) { return wheel_open; }

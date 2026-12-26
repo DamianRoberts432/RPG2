@@ -85,6 +85,7 @@ void HandleContextInteract(void) {
             return;
         }
     }
+    if (TryGearSwing()) return;
     if (TryClimbCliff()) return;
     if (BuildModeInteract()) return; // a repair target in build mode comes before the campfire
     // The bedroll sits one tile from its campfire, so X goes to whichever of

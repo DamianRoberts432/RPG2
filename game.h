@@ -262,6 +262,11 @@ void FillEmptyDeck(void);
 int MountainIsPeak(int cell);
 int IsCliffTile(int c, int r);
 int TryClimbCliff(void);
+extern int swing_frame;
+int TryGearSwing(void);
+void UpdateGearSwing(void);
+int GearSwingLift(void);
+void GearSwingAnchor(fx *x, fx *y);
 int ToolTire(fx cost);
 // Build mode (build.c)
 extern int build_mode;
