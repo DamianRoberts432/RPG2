@@ -989,7 +989,7 @@ static void HumanMesh(const FpThing *t) {
         }
         else if (act == NPC_WATER) { th = FX(1.05) + FxMul(FxMax(FX(0.0), FxSin(wk / 3)), FX(0.12)); bend = FX(0.25); }
         else if (act == NPC_NATURE) { th = k > 0 ? FX(0.75) + FxMul(wv, FX(0.2)) : FX(0.35); bend = k > 0 ? FX(0.2) : FX(0.9); }
-        else if (act == NPC_HAMMER) { th = k > 0 ? FX(0.9) + FxMul(FxMax(FX(0.0), FxSin(wk * 2)), FX(1.4)) : FX(0.9); bend = FX(0.35); }
+        else if (act == NPC_HAMMER || act == NPC_BUILD) { th = k > 0 ? FX(0.9) + FxMul(FxMax(FX(0.0), FxSin(wk * 2)), FX(1.4)) : FX(0.9); bend = FX(0.35); }
         else if (act == NPC_INSPECT) { th = k > 0 ? FX(0.45) : -FX(0.35); bend = k > 0 ? FX(2.1) : -FX(0.4); }
         else { // walking swing, or at ease and breathing; zombies reach out and the lead arm raises a weapon
             fx amp = moving ? (zomb ? FX(0.1) : FX(0.35)) : FX(0.04);
@@ -1022,6 +1022,10 @@ static void HumanMesh(const FpThing *t) {
         } else if (act == NPC_NATURE) { // kneeling to pick herbs into a basket
             OBox(x, y, la, -sr, FxMax(FX(0.0), lz - FX(0.08)), lz, FX(0.06), FX(0.05), RGB(170, 130, 70));
             Prism(x + FxMul(hcos, ha + FX(0.05)), y + FxMul(hsin, ha + FX(0.05)), FX(0.0), FX(0.07), FX(0.03), FX(0.0), 4, FX(0.0), RGB(70, 150, 60));
+        } else if (act == NPC_BUILD) { // a builder's mallet
+            fx ea = ha + FxMul(dA, FX(0.35)), ez = hz + FxMul(dZ, FX(0.35));
+            Bone(x, y, ha, FX(0.0), hz, ea, FX(0.0), ez, FX(0.012), FX(0.012), wood);
+            OBox(x, y, ea, FX(0.0), ez - FX(0.03), ez + FX(0.03), FX(0.05), FX(0.04), RGB(96, 70, 46));
         } else if (act == NPC_HAMMER) { // blacksmith at the anvil with a glowing bar; sparks on each strike
             fx aa = FX(0.42), ea = ha + FxMul(dA, FX(0.2)), ez = hz + FxMul(dZ, FX(0.2));
             OBox(x, y, aa, FX(0.0), FX(0.0), FX(0.2), FX(0.06), FX(0.06), iron);

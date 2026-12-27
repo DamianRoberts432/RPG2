@@ -741,10 +741,21 @@ static int SpotBeside(int want, fx hx, fx hy, fx range, fx *gx, fx *gy) {
             int nx = x + (n == 0) - (n == 1), ny = y + (n == 2) - (n == 3);
             if (!OpenTile(nx, ny)) continue;
             fx dx = FxI(nx) - hx, dy = FxI(ny) - hy, d = FxMul(dx, dx) + FxMul(dy, dy);
-            if (d < best) { best = d; *gx = FxI(nx); *gy = FxI(ny); ok = 1; }
+            if (d < best) { best = d; *gx = FxI(nx) + FX(0.5); *gy = FxI(ny) + FX(0.5); ok = 1; } // stand in the middle of the tile beside it
         }
     }
     return ok;
+}
+
+// Which way the water lies from the tile under (x, y), or -1 with no water beside it.
+static int WaterSide(fx x, fx y) {
+    int tx = FxTrunc(x), ty = FxTrunc(y);
+    static const int8_t ox[4] = { 1, -1, 0, 0 }, oy[4] = { 0, 0, 1, -1 }, face[4] = { FACE_RIGHT, FACE_LEFT, FACE_DOWN, FACE_UP };
+    for (int k = 0; k < 4; k++) {
+        int nx = tx + ox[k], ny = ty + oy[k];
+        if (nx >= 0 && ny >= 0 && nx < MAP_SIZE && ny < MAP_SIZE && VISUAL_MAP[ny][nx] == 12) return face[k];
+    }
+    return -1;
 }
 
 void NoteBarrelBroken(fx bx, fx by) {
@@ -771,6 +782,7 @@ static int NpcRoutine(int i) {
         npc_screen[i] = current_screen_index + 1; npc_leg[i] = 1; npc_until[i] = FxI(0); npc_busy[i] = 0;
         npc_act[i] = npc->type == 1 ? NPC_INSPECT : npc->type == 3 ? NPC_HAMMER : npc->type == 0 ? NPC_SWEEP + (i + current_screen_index) % 4 : NPC_IDLE;
         if (FolkActivity(i) >= 0) npc_act[i] = FolkActivity(i);
+        { fx bx, by; int p; if (npc->type == 0 && FolkActivity(i) < 0 && i % 3 == 1 && VillageBuildSite(&bx, &by, &p)) npc_act[i] = NPC_BUILD; } // one in three raises the next stage
         if (npc->type == 1) { merchant_strikes = 0; merchant_stare_until = FxI(0); }
     }
     if (npc->type == 1 && FxBefore(world_tick, merchant_stare_until)) {
@@ -788,6 +800,7 @@ static int NpcRoutine(int i) {
         else if (act == NPC_FARM && OpenTile(FxTrunc(hx + FX(1.3)), FxTrunc(hy + FX(1.3)))) { gx = hx + FX(1.3); gy = hy + (npc_leg[i] ? FX(1.3) : FX(2.2)); }
         else if (act == NPC_WATER && (npc_leg[i] || FolkOfNpc(i) >= 0) && !SpotBeside(12, hx, hy, FxI(30), &gx, &gy)) npc_act[i] = NPC_NATURE;
         else if (act == NPC_NATURE && npc_leg[i]) SpotBeside(11, hx, hy, FxI(8), &gx, &gy);
+        else if (act == NPC_BUILD) { int p; if (VillageBuildSite(&gx, &gy, &p)) gx += npc_leg[i] ? -FX(1.4) : FX(1.4); else npc_act[i] = NPC_SWEEP; } // either side of the frame
         else if ((act == NPC_CHOP || act == NPC_MINE) && !SpotBeside(act == NPC_CHOP ? 11 : 1, hx, hy, FxI(30), &gx, &gy)) npc_act[i] = NPC_NATURE;
         else if (act == NPC_INSPECT && npc_leg[i]) {
             fx bx, by; int intact, n = 0, pick = abs(RainHash(i + FxTrunc(world_tick))) % 6;
@@ -800,7 +813,14 @@ static int NpcRoutine(int i) {
         npc_gx[i] = gx; npc_gy[i] = gy;
     }
     fx dx = npc_gx[i] - npc->x, dy = npc_gy[i] - npc->y, d = FxLen(dx, dy);
-    if (d <= (act == NPC_IDLE ? FX(1.6) : FX(0.12))) { npc_busy[i] = 1; return 0; }
+    if (d <= (act == NPC_IDLE ? FX(1.6) : FX(0.12))) {
+        if (act == NPC_WATER) { // only fish from the shore, facing the water
+            int side = WaterSide(npc->x, npc->y);
+            if (side < 0) { npc_busy[i] = 0; return 0; }
+            npc->direction = side;
+        } else if (act == NPC_BUILD) { fx bx, by; int p; if (VillageBuildSite(&bx, &by, &p)) npc->direction = DirectionOf(bx - npc->x, by - npc->y); }
+        npc_busy[i] = 1; return 0;
+    }
     npc_busy[i] = 0;
     fx nx = npc->x + FxMul(FxDiv(dx, d), FX(0.03)), ny = npc->y + FxMul(FxDiv(dy, d), FX(0.03));
     if (VISUAL_MAP[FxTrunc(ny)][FxTrunc(nx)] != 1 && VISUAL_MAP[FxTrunc(ny)][FxTrunc(nx)] != 12) { npc->x = nx; npc->y = ny; }
@@ -1072,7 +1092,7 @@ void UpdateCritters(void) {
         }
         for (int j = 0; j < village_npc_count; j++) { // villagers swinging a hoe, hammer or broom scare them off too
             int a = NpcActivity(j);
-            if (!NpcAtWork(j) || (a != NPC_FARM && a != NPC_HAMMER && a != NPC_SWEEP)) continue;
+            if (!NpcAtWork(j) || (a != NPC_FARM && a != NPC_HAMMER && a != NPC_SWEEP && a != NPC_BUILD)) continue;
             fx vdx = critter->x - village_npcs[j].x, vdy = critter->y - village_npcs[j].y;
             if (FxMul(vdx, vdx) + FxMul(vdy, vdy) < near_d) { near_d = FxMul(vdx, vdx) + FxMul(vdy, vdy); fxv = vdx; fy = vdy; }
         }
