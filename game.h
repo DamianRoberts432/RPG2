@@ -148,7 +148,7 @@ extern const char *cloth_names[], *trim_names[];
 COLORREF HeroClothColor(COLORREF class_colour);
 COLORREF HeroTrimColor(void); // CLOTH_UNKNOWN when no trim
 int BarrelInfo(int i, fx *x, fx *y, int *intact);
-enum { NPC_IDLE, NPC_SWEEP, NPC_FARM, NPC_WATER, NPC_NATURE, NPC_HAMMER, NPC_INSPECT, NPC_CHOP, NPC_MINE };
+enum { NPC_IDLE, NPC_SWEEP, NPC_FARM, NPC_WATER, NPC_NATURE, NPC_HAMMER, NPC_INSPECT, NPC_CHOP, NPC_MINE, NPC_BUILD };
 int NpcActivity(int i);
 void NpcResetRoutine(int i);
 int NpcAtWork(int i);
@@ -570,6 +570,7 @@ int TownGrowthLoad(FILE *f);
 void UpdateTownGrowth(void);
 void TownGrowthOnEnter(void);
 int VillageStageHere(void);
+int VillageBuildSite(fx *x, fx *y, int *pct);
 #define TUTOR_NPC 10 // a master or village elder: Seek wisdom and trials
 int TutorKindHere(void);
 int TutorSummonKnown(int type);
