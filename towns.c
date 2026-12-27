@@ -53,13 +53,13 @@ int VillageBlocksAt(int x, int y) {
 
 // The next stage's building site: a 2x2 patch of open ground clear of homes,
 // walls and paths, picked from a few fixed spots and cached per screen.
-static int site_screen = -1, site_c = -1, site_r = -1;
+static int site_screen = -1, site_stage = -1, site_c = -1, site_r = -1;
 int VillageBuildSite(fx *x, fx *y, int *pct) {
     int i = HereIndex();
     if (i < 0 || vg[i].stage >= TOP_STAGE || vg[i].raid) return 0;
-    if (site_screen != current_screen_index) {
+    if (site_screen != current_screen_index || site_stage != vg[i].stage) { // homes appear as a camp grows: pick again
         static const int8_t cand[6][2] = { { 19, 12 }, { 10, 12 }, { 19, 19 }, { 10, 19 }, { 15, 10 }, { 15, 20 } };
-        site_screen = current_screen_index; site_c = -1;
+        site_screen = current_screen_index; site_stage = vg[i].stage; site_c = -1;
         for (int k = 0; k < 6 && site_c < 0; k++) {
             int c = cand[k][0] + MAP_MID, r = cand[k][1] + MAP_MID, ok = 1;
             for (int h = 0; h < 5 && ok; h++) { fx hx, hy; if (VillageHomeCentre(h, &hx, &hy) && abs(FxTrunc(hx) - c - 1) < 4 && abs(FxTrunc(hy) - r - 1) < 4) ok = 0; }
