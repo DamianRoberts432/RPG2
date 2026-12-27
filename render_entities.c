@@ -954,14 +954,15 @@ static void DrawNpcProp(HDC hdc, int sx, int sy, int i) {
         PenLine(hdc, 3, RGB(150, 150, 155), sx + 8, sy + 10 - up, sx + 14, sy + 10 - up);
     } else if (act == NPC_WATER) { // iso: +x and -y face screen-right, so the rod points the way they face
         int d = village_npcs[i].direction, s = d == FACE_RIGHT || d == FACE_UP ? 1 : -1, px = sx - s * 10;
+        int fy = d == FACE_UP || d == FACE_LEFT ? -6 : 10; // the float lands on the water tile: screen-up for north and west
         HBRUSH pail = CreateSolidBrush(RGB(140, 140, 150)); RECT r = { px - 3, sy + 3, px + 4, sy + 10 }; FillRect(hdc, &r, pail); DeleteObject(pail);
         PenLine(hdc, 1, RGB(70, 70, 75), px - 3, sy + 3, px, sy - 1); PenLine(hdc, 1, RGB(70, 70, 75), px, sy - 1, px + 3, sy + 3);
         if (NpcAtWork(i)) { // fishing from the shore, the pail on the land side for the catch
             HBRUSH w = CreateSolidBrush(RGB(70, 140, 220)); RECT wr = { px - 2, sy + 3, px + 3, sy + 5 }; FillRect(hdc, &wr, w); DeleteObject(w);
             int bob = FxTrunc(FxAbs(FxSinTurn(FxTurn64((int64_t)FxBits(t) + FxI(i)))) * 2);
             PenLine(hdc, 2, wood, sx + s * 2, sy - 2, sx + s * 14, sy - 16);
-            PenLine(hdc, 1, RGB(225, 225, 230), sx + s * 14, sy - 16, sx + s * 18, sy + 10 + bob);
-            HBRUSH fl = CreateSolidBrush(RGB(220, 40, 30)); RECT fr = { sx + s * 18 - 2, sy + 9 + bob, sx + s * 18 + 2, sy + 12 + bob }; FillRect(hdc, &fr, fl); DeleteObject(fl);
+            PenLine(hdc, 1, RGB(225, 225, 230), sx + s * 14, sy - 16, sx + s * 20, sy + fy + bob);
+            HBRUSH fl = CreateSolidBrush(RGB(220, 40, 30)); RECT fr = { sx + s * 20 - 2, sy + fy - 1 + bob, sx + s * 20 + 2, sy + fy + 2 + bob }; FillRect(hdc, &fr, fl); DeleteObject(fl);
         }
     } else if (act == NPC_BUILD) { // a builder's mallet, knocking the frame together
         int up = busy ? FxTrunc(FxAbs(FxSinTurn(FxTurn64((int64_t)FxBits(t) * 2 + FxI(i)))) * 10) : 0;
