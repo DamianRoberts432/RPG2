@@ -796,7 +796,8 @@ void EnemyAttackHero(int e) {
         }
     }
     fx reach = active_monster == MONSTER_ZOMBIE ? FX(1.9) : FX(1.25); // zombies lunge from further off
-    if (d2 > FxMul(reach, reach) || hero_hop_frame > 0 || (int)(now - enemy_next_hit[e]) < 0) return;
+    if (d2 > FxMul(reach, reach) || hero_hop_frame > 0) { if ((int)(now - enemy_next_hit[e]) >= 0) enemy_next_hit[e] = 0; return; } // ready but out of reach: wind up again on return
+    if ((int)(now - enemy_next_hit[e]) < 0) return;
     if ((int)(now - enemy_next_hit[e]) > 600) { enemy_next_hit[e] = now + ENEMY_WINDUP_MS; enemy_combo[e] = 0; return; } // fresh in reach: wind up first
     int big = IS_MYTHIC_MONSTER(active_monster);
     DWORD wait = (big ? 2050 : 1600) + rand() % 600;
