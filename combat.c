@@ -814,6 +814,7 @@ void EnemyAttackHero(int e) {
         if (l > FX(0.7)) {
             fx nx = enemy_x + FxMul(FxDiv(dx, l), l - FX(0.6)), ny = enemy_y + FxMul(FxDiv(dy, l), l - FX(0.6));
             if (PlayerCanStandAt(nx, ny)) { enemy_x = nx; enemy_y = ny; }
+            else if (d2 > FX(1.25 * 1.25)) { enemy_next_hit[e] = now + ENEMY_WINDUP_MS; return; } // blocked: no biting through a wall
         }
         hero_held_until = now + 700;
         wait = 2400 + rand() % 700;
