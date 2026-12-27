@@ -16,6 +16,7 @@ typedef struct { uint8_t gifts, active, pad[2]; int32_t ready_day, progress; } T
 static TutorState ts[TR_N];
 static int32_t tutor_days, summons_known; // summons_known: bit 0 skeletons, bit 1 zombies
 static int8_t bonus[8];                   // permanent stat gifts, STR DEX STA MAG LCK INT CHR order
+#define TUTOR_BONUS_MAX 100
 static int site_gx[TR_N], site_gy[TR_N], sites_seed = -1, here_screen = -1, here_kind = -1;
 static int graves_dug, crypt_state; // this visit only: 0 sealed, 1 guardians up, 2 open, 3 tome taken
 
@@ -180,8 +181,8 @@ static void Reward(int k, char *out, size_t n) {
     int nt = k == TR_NECRO ? NecroTrial() : -1;
     if (k == TR_NECRO && nat && nt == 0) { summons_known |= 1; amount = 1; learned = " You can raise skeletons now."; }
     else if (k == TR_NECRO && nat && nt == 1) { summons_known |= 2; amount = 1; learned = " You can raise zombies now."; }
-    if (k == TR_WITCH && nat) { bonus[3]++; amount = 1; }
-    bonus[s] = (int8_t)(bonus[s] + amount);
+    if (k == TR_WITCH && nat) { if (bonus[3] < TUTOR_BONUS_MAX) bonus[3]++; amount = 1; }
+    bonus[s] = (int8_t)(bonus[s] + amount > TUTOR_BONUS_MAX ? TUTOR_BONUS_MAX : bonus[s] + amount);
     ts[k].gifts++; ts[k].active = 0; ts[k].progress = 0;
     ts[k].ready_day = tutor_days + TRIAL_WAIT_DAYS;
     ApplyClassAndRaceStats();
@@ -304,7 +305,7 @@ int TutorLoad(FILE *f) {
     int32_t magic, days, known; static TutorState t[TR_N]; int8_t b[8];
     if (fread(&magic, 4, 1, f) != 1 || magic != TUTOR_MAGIC || fread(t, sizeof(t), 1, f) != 1 || fread(&days, 4, 1, f) != 1 ||
         fread(&known, 4, 1, f) != 1 || fread(b, sizeof(b), 1, f) != 1) return 0;
-    for (int k = 0; k < 8; k++) if (b[k] < 0 || b[k] > 20) return 0;
+    for (int k = 0; k < 8; k++) if (b[k] < 0 || b[k] > TUTOR_BONUS_MAX) return 0;
     memcpy(ts, t, sizeof(ts)); memcpy(bonus, b, sizeof(bonus));
     tutor_days = days; summons_known = known & 3;
     return 1;
