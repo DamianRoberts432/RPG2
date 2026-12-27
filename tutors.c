@@ -132,11 +132,17 @@ static int Natural(int k) {
            (k == TR_WITCH && (c == CLASS_WIZARD || c == CLASS_NECROMANCER)) || (k == TR_DOJO && c == CLASS_ROGUE) ||
            (k == TR_WARRIOR && (c == CLASS_WARRIOR || c == CLASS_KNIGHT));
 }
+// The necromancer's trial: 0 Bones, 1 the Tome, 2 three Bones. A necromancer
+// is always sent for the summon they still lack, whatever they did before.
+static int NecroTrial(void) {
+    if (Natural(TR_NECRO)) return !(summons_known & 1) ? 0 : !(summons_known & 2) ? 1 : 2;
+    return ts[TR_NECRO].gifts < 2 ? ts[TR_NECRO].gifts : 2;
+}
 static void Need(int k, const char **m1, int *n1, const char **m2, int *n2, int *kills) {
     int g = ts[k].gifts;
     *m1 = *m2 = 0; *n1 = *n2 = *kills = 0;
     switch (k) {
-    case TR_NECRO: *m1 = g == 1 ? "Tome of Animation" : "Bones"; *n1 = g < 2 ? 1 : 3; break;
+    case TR_NECRO: *m1 = NecroTrial() == 1 ? "Tome of Animation" : "Bones"; *n1 = NecroTrial() < 2 ? 1 : 3; break;
     case TR_DOJO: *kills = 8 + 4 * g; break;
     case TR_HERMIT: *m1 = "Wood"; *n1 = 15 + 5 * g; *m2 = "Fish"; *n2 = 5 + 2 * g; break;
     case TR_WIZARD: *m1 = "Stone"; *n1 = 10 + 5 * g; *m2 = "Iron Ore"; *n2 = 3 + g; break;
@@ -147,8 +153,8 @@ static void Need(int k, const char **m1, int *n1, const char **m2, int *n2, int 
 static void AskText(int k, char *out, size_t n) {
     const char *m1, *m2; int n1, n2, kills;
     Need(k, &m1, &n1, &m2, &n2, &kills);
-    if (k == TR_NECRO) snprintf(out, n, ts[k].gifts == 0 ? "Take a Shovel to my graveyard and bring me Bones. Dig with respect; they were someone." :
-                                        ts[k].gifts == 1 ? "My crypt keeps the Tome of Animation. Its guardians will test whether you deserve it." :
+    if (k == TR_NECRO) snprintf(out, n, NecroTrial() == 0 ? "Take a Shovel to my graveyard and bring me Bones. Dig with respect; they were someone." :
+                                        NecroTrial() == 1 ? "My crypt keeps the Tome of Animation. Its guardians will test whether you deserve it." :
                                                            "Bring me three Bones from the old graves, and we will honour the ones they belonged to.");
     else if (k == TR_DOJO) snprintf(out, n, "Defeat %d foes (%d so far). Strike only what threatens you; leave the rest in peace.", kills, ts[k].progress);
     else if (k == TR_HERMIT) snprintf(out, n, "Winter comes and my woodpile is thin. Bring %d Wood and %d Fish, and we'll talk by the fire.", n1, n2);
@@ -171,8 +177,9 @@ static void Reward(int k, char *out, size_t n) {
     static const int8_t gift_stat[TR_N] = { 3, 1, 2, 3, 4, 0 };
     int s = gift_stat[k], amount = nat ? 2 : 1;
     const char *learned = "";
-    if (k == TR_NECRO && nat && g == 0) { summons_known |= 1; amount = 1; learned = " You can raise skeletons now."; }
-    else if (k == TR_NECRO && nat && g == 1) { summons_known |= 2; amount = 1; learned = " You can raise zombies now."; }
+    int nt = k == TR_NECRO ? NecroTrial() : -1;
+    if (k == TR_NECRO && nat && nt == 0) { summons_known |= 1; amount = 1; learned = " You can raise skeletons now."; }
+    else if (k == TR_NECRO && nat && nt == 1) { summons_known |= 2; amount = 1; learned = " You can raise zombies now."; }
     if (k == TR_WITCH && nat) { bonus[3]++; amount = 1; }
     bonus[s] = (int8_t)(bonus[s] + amount);
     ts[k].gifts++; ts[k].active = 0; ts[k].progress = 0;
@@ -236,7 +243,7 @@ int TutorInteract(void) {
         return 1;
     }
     if (!Near(11, 12)) return 0;
-    if (!(ts[TR_NECRO].active && ts[TR_NECRO].gifts == 1)) { strcpy(arpg_action_log, "CRYPT: The door is sealed. The necromancer holds its key."); return 1; }
+    if (!(ts[TR_NECRO].active && NecroTrial() == 1)) { strcpy(arpg_action_log, "CRYPT: The door is sealed. The necromancer holds its key."); return 1; }
     if (crypt_state == 0) {
         SpawnTutorFoes(3, MAX_ENEMIES, MONSTER_SKELLY, MONSTER_SKELLY, 1, FxI(0));
         crypt_state = 1;
