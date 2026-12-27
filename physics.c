@@ -26,6 +26,7 @@ int TileBlocksPlayer(fx x, fx y) {
     uint8_t t = VISUAL_MAP[FxTrunc(y)][FxTrunc(x)];
     if (VillageBlocksAt(FxTrunc(x), FxTrunc(y))) return 1;
     if (LandmarkBlocksAt(FxTrunc(x), FxTrunc(y))) return 1;
+    if (TutorBlocksAt(FxTrunc(x), FxTrunc(y))) return 1;
     if (t == 12 && BridgeAt(FxTrunc(x), FxTrunc(y))) return 0;
     for (int i = 0; i < 5; i++) { // village homes are solid exactly where they are drawn
         fx hx, hy;
@@ -100,6 +101,7 @@ void UpdateGamePhysics(void) {
     UpdateCritters();
     UpdateFootpaths();
     UpdateTownGrowth();
+    TutorUpdate();
     StoryUpdate();
     UpdateCacheDiggers();
     ExpireDroppedItems();

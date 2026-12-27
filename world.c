@@ -701,6 +701,7 @@ void GenerateProceduralScreen(int index) {
     SpawnScreenEnemies();
     if (in_cave && cave_is_hold) { for (int i = 0; i < MAX_ENEMIES; i++) enemies[i].hearts = FxI(0); enemy_hearts = FxI(0); } // the dwarves keep their hall clear
     if (AtSea()) { for (int i = 0; i < MAX_ENEMIES; i++) enemies[i].hearts = FxI(0); enemy_hearts = FxI(0); }
+    TutorOnEnter();
     // The odd loose rock in prairies and mossy boulder in forests, to mine in a pinch.
     // Placed before mined tiles and tilled soil are cleared again from memory.
     for (int r = 4; r < MAP_SIZE - 4; r++) for (int c = 4; c < MAP_SIZE - 4; c++)
