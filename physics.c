@@ -196,6 +196,7 @@ void UpdateGamePhysics(void) {
     StoreEnemy();
     for (int e = 0; e < MAX_ENEMIES; e++) {
     SelectEnemy(e);
+    if (enemy_hearts <= FxI(0)) { enemy_next_hit[e] = 0; enemy_combo[e] = 0; } // the next monster in this slot starts fresh
     if (enemy_hearts > FxI(0)) {
         if (enemies[e].poison > 0 && world_frame % 45 == 0) {
             enemies[e].poison--;
