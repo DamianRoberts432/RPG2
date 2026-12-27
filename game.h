@@ -55,9 +55,10 @@ extern int merch_item_count;
 #define TOOL_BUILD_STAMINA FxI(5) // a hammer or shovel load fed into a repair
 #define TOOL_DIG_STAMINA FxI(4)
 #define MELEE_DELAY_MS        210 // least time between sword swings
-#define SPELL_COOLDOWN_MS     1500
-#define BACKSTEP_COOLDOWN_MS  2000
-#define SNEAK_COOLDOWN_MS     5000
+#define SPELL_COOLDOWN_MS     4000 // the bolt: a lifeline in a pinch, not a spam
+#define SUMMON_COOLDOWN_MS    12000
+#define BACKSTEP_COOLDOWN_MS  3000
+#define SNEAK_COOLDOWN_MS     7000
 #define BACKSTEP_SUPPRESS_MS  1200
 #define SNEAK_SUPPRESS_MS     4000
 #define SPELL_FLASH_FRAMES    10
@@ -418,6 +419,10 @@ extern int chop_frame, mine_frame;
 void UpdateTreeChop(void);
 void HurtHero(fx dmg);
 void EnemyAttackHero(int e);
+#define ENEMY_WINDUP_MS 400
+extern DWORD enemy_next_hit[], enemy_hit_at[], hero_ill_until;
+extern int enemy_combo[];
+void UpdateHeroIllness(void);
 fx RaceVisionTiles(void);
 void DrawNightDarkness(HDC hdc);
 void DrawBlessingFx(HDC hdc);

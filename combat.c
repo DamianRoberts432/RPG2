@@ -592,6 +592,14 @@ void UpdateThrownSpear(void) {
 static int AbilityStage(void) { return player_level >= 5 ? 3 : player_level >= 3 ? 2 : 1; }
 #define ZOMBIE_EXTRA_MP FxI(10)
 
+// Level-1 heroes wait longest; each point in the class's own stat (MAG for
+// casters, STR for fighters, DEX for rogues) shortens it, down to 40%.
+static DWORD ClassCooldown(DWORD base) {
+    int s = selected_class == CLASS_ROGUE ? stat_dexterity : (selected_class == CLASS_KNIGHT || selected_class == CLASS_WARRIOR) ? stat_strength : stat_magick;
+    DWORD ms = base * 100 / (100 + 10 * (DWORD)(s > 0 ? s : 0));
+    return ms < base * 2 / 5 ? base * 2 / 5 : ms;
+}
+
 void FireClassAbility(void) {
     DWORD now = GetTickCount();
     int stage = AbilityStage();
@@ -639,7 +647,7 @@ void FireClassAbility(void) {
             if (type != SUMMON_GHOST) SpawnDirtClods(summoned_zombie.x, summoned_zombie.y + FX(0.3));
             KarmaAdjust(0, 5, 0, 0);
             ability_visual_frame = SPELL_FLASH_FRAMES;
-            player_mp -= summon_mp; y_ability_cooldown_until = now + SPELL_COOLDOWN_MS;
+            player_mp -= summon_mp; y_ability_cooldown_until = now + ClassCooldown(SUMMON_COOLDOWN_MS);
             strcpy(arpg_action_log, summon_msg[type]);
             return;
         }
@@ -666,7 +674,7 @@ void FireClassAbility(void) {
         player_spell.damage = FxI(1) + FX(0.75) * stage;
         player_spell.active = 1;
         ability_visual_frame = SPELL_FLASH_FRAMES;
-        player_mp -= CLASS_ABILITY_MP_COST; y_ability_cooldown_until = now + SPELL_COOLDOWN_MS;
+        player_mp -= CLASS_ABILITY_MP_COST; y_ability_cooldown_until = now + ClassCooldown(SPELL_COOLDOWN_MS);
         strcpy(arpg_action_log, "ARCANE: Magic bolt unleashed!");
     } else if (selected_class == CLASS_KNIGHT || selected_class == CLASS_WARRIOR) {
         fx ndx = FxI(0), ndy = FxI(0);
@@ -684,7 +692,7 @@ void FireClassAbility(void) {
 
         monster_pursuit_suppressed_until = now + BACKSTEP_SUPPRESS_MS;
         ability_visual_frame = ABILITY_FLASH_FRAMES;
-        player_mp -= CLASS_ABILITY_MP_COST; y_ability_cooldown_until = now + BACKSTEP_COOLDOWN_MS;
+        player_mp -= CLASS_ABILITY_MP_COST; y_ability_cooldown_until = now + ClassCooldown(BACKSTEP_COOLDOWN_MS);
 
         SelectTargetEnemy();
         fx m_dist = DistanceToEnemy();
@@ -701,13 +709,20 @@ void FireClassAbility(void) {
         int sneak_ms = SNEAK_SUPPRESS_MS + 2000 * (stage - 1); // 4 / 6 / 8 seconds
         monster_pursuit_suppressed_until = now + sneak_ms;
         ability_visual_frame = ABILITY_FLASH_FRAMES;
-        player_mp -= CLASS_ABILITY_MP_COST; y_ability_cooldown_until = now + SNEAK_COOLDOWN_MS + 2000 * (stage - 1);
+        player_mp -= CLASS_ABILITY_MP_COST;
+        DWORD cd = ClassCooldown(SNEAK_COOLDOWN_MS + 2000 * (stage - 1));
+        y_ability_cooldown_until = now + (cd > (DWORD)sneak_ms + 1000 ? cd : (DWORD)sneak_ms + 1000); // never before the sneak wears off
         sprintf(arpg_action_log, "SNEAK: Breaking monster detection for %ds!", sneak_ms / 1000);
     }
 }
 
 // ---- The hero can be hurt (forgiving for now) ----
 DWORD hero_held_until = 0; // a zombie's grab holds the hero in place briefly
+DWORD hero_ill_until = 0;  // a festering zombie bite: HP seeps away (never below 1) until it passes
+void UpdateHeroIllness(void) {
+    if ((int)(hero_ill_until - GetTickCount()) <= 0) return;
+    if (world_frame % 60 == 0 && player_hp > FxI(1)) { player_hp -= FX(0.25); if (player_hp < FxI(1)) player_hp = FxI(1); }
+}
 int hero_hop_frame = 0;    // counts down while the hero is mid-hop
 int hero_hop_len = 14, hero_hop_double = 0;
 static fx hero_hop_start = FxI(0), hero_hop_peak = FxI(14);
@@ -746,7 +761,7 @@ static void RescueHero(void) {
     } else GenerateProceduralScreen(screen_grid_y * META_GRID_SIZE + screen_grid_x);
     player_x = FxI(MAP_SIZE) / 2; player_y = FxI(MAP_SIZE) / 2;
     for (int r = 0; r < MAP_SIZE / 2 && !PlayerCanStandAt(player_x, player_y); r++) player_x = FxI(MAP_SIZE) / 2 + FxI(r * ((r & 1) ? 1 : -1));
-    player_hp = FxMul(max_player_hp, FX(0.6)); player_stamina = max_stamina; hero_held_until = 0;
+    player_hp = FxMul(max_player_hp, FX(0.6)); player_stamina = max_stamina; hero_held_until = 0; hero_ill_until = 0;
     strcpy(arpg_action_log, cell >= 0 ? "A townsman: \"Found you out cold and carried you here. My son's fetched all your things - nothing's missing.\""
                                       : "A passing villager: \"You took a nasty knock. I watched over you and my son gathered your things.\"");
 }
@@ -764,8 +779,11 @@ void HurtHero(fx dmg) {
 }
 
 // Called for each live monster (selected into enemy_x/enemy_y/active_monster).
+// Each attack winds up for ENEMY_WINDUP_MS before it lands, so the drawn swing
+// matches the blow; skeletons chain a 3-cut combo (enemy_combo is the next cut).
+DWORD enemy_next_hit[MAX_ENEMIES], enemy_hit_at[MAX_ENEMIES];
+int enemy_combo[MAX_ENEMIES];
 void EnemyAttackHero(int e) {
-    static DWORD next_hit[MAX_ENEMIES];
     if (e < 0 || e >= MAX_ENEMIES || inside_home >= 0 || town_menu != TM_NONE || is_character_creation) return;
     fx dx = player_x - enemy_x, dy = player_y - enemy_y, d2 = FxMul(dx, dx) + FxMul(dy, dy);
     DWORD now = GetTickCount();
@@ -777,12 +795,33 @@ void EnemyAttackHero(int e) {
             if (world_frame % 120 == 0) strcpy(arpg_action_log, "VAMPIRE: It drinks your life from afar! Get away or strike it.");
         }
     }
-    if (d2 > FX(1.25 * 1.25) || hero_hop_frame > 0 || (int)(now - next_hit[e]) < 0) return;
+    fx reach = active_monster == MONSTER_ZOMBIE ? FX(1.9) : FX(1.25); // zombies lunge from further off
+    if (d2 > FxMul(reach, reach) || hero_hop_frame > 0) { if ((int)(now - enemy_next_hit[e]) >= 0) enemy_next_hit[e] = 0; return; } // ready but out of reach: wind up again on return
+    if ((int)(now - enemy_next_hit[e]) < 0) return;
+    if ((int)(now - enemy_next_hit[e]) > 600) { enemy_next_hit[e] = now + ENEMY_WINDUP_MS; enemy_combo[e] = 0; return; } // fresh in reach: wind up first
     int big = IS_MYTHIC_MONSTER(active_monster);
-    next_hit[e] = now + (big ? 2050 : 1600) + rand() % 600;
+    DWORD wait = (big ? 2050 : 1600) + rand() % 600;
     fx dmg = big ? FxI(5) : FxI(2);
-    if (active_monster == MONSTER_ZOMBIE) { hero_held_until = now + 550; strcpy(arpg_action_log, "ZOMBIE: It grabs you and bites!"); }
-    else if (active_monster == MONSTER_BIGFOOT || active_monster == MONSTER_YETI) strcpy(arpg_action_log, "A huge arm swats you!");
+    if (active_monster == MONSTER_SKELLY) { // Harryhausen's skeletons: diagonal slash, horizontal cut, overhead blow
+        static const char *const cut[3] = { "SKELETON: A diagonal slash!", "SKELETON: A horizontal cut!", "SKELETON: The overhead blow comes down!" };
+        int step = enemy_combo[e] % 3;
+        strcpy(arpg_action_log, cut[step]);
+        dmg = step == 2 ? FxI(2) : FX(1.25);
+        enemy_combo[e] = (step + 1) % 3;
+        wait = step < 2 ? 520 : 1900 + rand() % 500;
+    } else if (active_monster == MONSTER_ZOMBIE) { // slow, but deadly once it closes: lunge, grab, bite
+        fx l = FxLen(dx, dy);
+        if (l > FX(0.7)) {
+            fx nx = enemy_x + FxMul(FxDiv(dx, l), l - FX(0.6)), ny = enemy_y + FxMul(FxDiv(dy, l), l - FX(0.6));
+            if (PlayerCanStandAt(nx, ny)) { enemy_x = nx; enemy_y = ny; }
+            else if (d2 > FX(1.25 * 1.25)) { enemy_next_hit[e] = now + ENEMY_WINDUP_MS; return; } // blocked: no biting through a wall
+        }
+        hero_held_until = now + 700;
+        wait = 2400 + rand() % 700;
+        if (rand() % 4 == 0 && (int)(hero_ill_until - now) <= 0) { hero_ill_until = now + 20000; strcpy(arpg_action_log, "ZOMBIE: It lunges, grabs hold and bites! The wound festers: you feel ill."); }
+        else strcpy(arpg_action_log, "ZOMBIE: It lunges and grabs you, biting!");
+    } else if (active_monster == MONSTER_BIGFOOT || active_monster == MONSTER_YETI) strcpy(arpg_action_log, "A huge arm swats you!");
+    enemy_next_hit[e] = now + wait; enemy_hit_at[e] = now;
     HurtHero(dmg);
 }
 

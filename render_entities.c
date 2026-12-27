@@ -186,7 +186,10 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
         SelectObject(hdc, prev_p); DeleteObject(p); DeleteObject(ip);
     } else if (shown_weapon == WEAPON_SWORD) {
         HPEN p = CreatePen(PS_SOLID, 2, RGB(200, 210, 220)); HGDIOBJ prev_p = SelectObject(hdc, p);
-        if (sword_swipe_frame > 0) {
+        if (sword_swipe_frame > 0 && selected_class == CLASS_ROGUE) { // rogues stab at vital spots instead of hacking
+            int len = melee_combo_step == 2 ? 30 : 22, bx = sx + FxTrunc(wvx * 4), by = sy + 9 + FxTrunc(wvy * 2);
+            DrawIronSword(hdc, bx, by, bx + FxTrunc(FxMul(wvx, FX(1.3)) * len), by + FxTrunc(FxMul(wvy, FX(1.3)) * len / 2));
+        } else if (sword_swipe_frame > 0) {
             DrawSlash(hdc, sx, sy);
         } else {
             DrawIronSword(hdc, hand_x, hand_y, hand_x + (tip_x - hand_x) * 3 / 2, hand_y + (tip_y - hand_y) * 3 / 2);
@@ -424,6 +427,12 @@ static void DrawHeroCart(HDC hdc, int cx, int cy, int hx, int hy) {
 void DrawHeroAsset(HDC hdc) {
     int sx, sy; GetIsoCoords(player_x, player_y, &sx, &sy);
     if (hero_hop_frame > 0) sy -= FxTrunc(HeroHopHeight()); // hop arc (double jump climbs higher)
+    if ((int)(hero_ill_until - GetTickCount()) > 0) { // ill from a zombie bite: sickly bubbles rise
+        HBRUSH ib = CreateSolidBrush(RGB(120, 165, 70)); HGDIOBJ oib = SelectObject(hdc, ib);
+        int b = world_frame / 3 % 12;
+        Ellipse(hdc, sx - 5, sy - 30 - b, sx - 2, sy - 27 - b); Ellipse(hdc, sx + 2, sy - 26 - (b + 6) % 12, sx + 5, sy - 23 - (b + 6) % 12);
+        SelectObject(hdc, oib); DeleteObject(ib);
+    }
     if (swing_frame > 0) { // swinging on the Climbing Gear: rise in an arc, the rope taut to the hook above
         sy -= GearSwingLift();
         fx ax, ay; int hx, hy; GearSwingAnchor(&ax, &ay); GetIsoCoords(ax, ay, &hx, &hy);
@@ -780,8 +789,12 @@ static fx UndeadRaceScale(int seed) {
 // The attacking arm: raised behind the shoulder, then brought down and
 // forward, with the monster's weapon (club, sword, spear or claws) and a
 // faint swoosh on the follow-through.
-static void DrawEnemySwing(HDC hdc, int sx, int sy, int dir, fx p) {
+// step picks a skeleton's cut: 0 diagonal, 1 horizontal, 2 overhead.
+static void DrawEnemySwing(HDC hdc, int sx, int sy, int dir, fx p, int step) {
     int big = IS_MYTHIC_MONSTER(active_monster) ? 2 : 1; fx a = -FxI(2) + FxMul(p, FX(2.7));
+    if (active_monster == MONSTER_ZOMBIE) return; // no swipe: it lunges with both arms out to grab
+    if (active_monster == MONSTER_SKELLY) a = step == 1 ? -FX(0.6) + FxMul(p, FX(0.9)) : step == 2 ? -FX(2.9) + FxMul(p, FX(3.6)) : a;
+    if (active_monster == MONSTER_GOBLIN) a = -FX(2.6) + FxMul(p, FX(3.3)); // a club brought down overarm
     if (active_monster == MONSTER_BIGFOOT || active_monster == MONSTER_YETI) { // a heavy overarm swipe from the shoulder, ending in a fist
         COLORREF fur = active_monster == MONSTER_YETI ? RGB(235, 240, 248) : RGB(105, 70, 40);
         int ax = sx + dir * 12, ay = sy - 16;
@@ -798,8 +811,15 @@ static void DrawEnemySwing(HDC hdc, int sx, int sy, int dir, fx p) {
                    active_monster == MONSTER_SKELLY ? RGB(225, 225, 215) : active_monster == MONSTER_SATYR ? RGB(185, 140, 100) : RGB(120, 110, 125);
     PenLine(hdc, (int)(3 * big), arm, shx, shy, hx, hy);
     int wx = hx + FxTrunc(dir * FxCos(a) * 14 * big), wy = hy + FxTrunc(FxSin(a) * 14 * big);
-    if (active_monster == MONSTER_GOBLIN) PenLine(hdc, (int)(4 * big), RGB(110, 75, 40), hx, hy, hx + (wx - hx) * 4 / 5, hy + (wy - hy) * 4 / 5);
-    else if (active_monster == MONSTER_SKELLY) PenLine(hdc, 2, RGB(200, 205, 215), hx, hy, wx, wy);
+    if (active_monster == MONSTER_GOBLIN) { // knobbed wooden club
+        int kx = hx + (wx - hx) * 4 / 5, ky = hy + (wy - hy) * 4 / 5;
+        PenLine(hdc, (int)(3 * big), RGB(110, 75, 40), hx, hy, kx, ky);
+        BrushEllipse(hdc, RGB(95, 65, 35), kx - 3 * big, ky - 3 * big, kx + 3 * big, ky + 3 * big);
+    } else if (active_monster == MONSTER_SKELLY) { // a long notched blade with a crossguard
+        int bx = hx + (wx - hx) * 4 / 3, by = hy + (wy - hy) * 4 / 3, gx = (wy - hy) / 5, gy = (hx - wx) / 5;
+        PenLine(hdc, 2, RGB(200, 205, 215), hx, hy, bx, by);
+        PenLine(hdc, 2, RGB(140, 120, 80), hx - gx, hy - gy, hx + gx, hy + gy);
+    }
     else if (active_monster == MONSTER_SATYR) PenLine(hdc, 2, RGB(130, 95, 55), hx - (wx - hx) / 3, hy - (wy - hy) / 3, wx + (wx - hx) / 3, wy + (wy - hy) / 3);
     else for (int c = -1; c <= 1; c++) // claws
         PenLine(hdc, 1, RGB(235, 230, 210), hx, hy, hx + FxTrunc(dir * FxCos(a + c * FX(0.35)) * 6 * big), hy + FxTrunc(FxSin(a + c * FX(0.35)) * 6 * big));
@@ -826,16 +846,23 @@ void DrawDynamicEnemy(HDC hdc) {
     fx adx = player_x - enemy_x, ady = player_y - enemy_y;
     if (FxMul(adx, adx) + FxMul(ady, ady) < FX(2.6)) {
         face_dir = (px >= sx) ? 1 : -1;
-        fx ph = FxFrac(FxMul(world_tick, FX(2.2)));
-        if (ph < FX(0.45)) attack_swing = FxDiv(ph, FX(0.45));
     }
+    // The swing follows the real blow: wind up as it nears, follow through just after it lands.
+    int swing_step = 0;
+    if (FxMul(adx, adx) + FxMul(ady, ady) < (active_monster == MONSTER_ZOMBIE ? FX(3.7) : FX(2.6))) {
+        DWORD now = GetTickCount();
+        int left = (int)(enemy_next_hit[slot] - now), since = (int)(now - enemy_hit_at[slot]);
+        if (since >= 0 && since < 180) { attack_swing = FX(0.7) + FX(0.3) * since / 180; swing_step = (enemy_combo[slot] + 2) % 3; }
+        else if (left >= 0 && left < ENEMY_WINDUP_MS) { attack_swing = FX(0.7) * (ENEMY_WINDUP_MS - left) / ENEMY_WINDUP_MS; swing_step = enemy_combo[slot] % 3; }
+    }
+    if (active_monster == MONSTER_ZOMBIE && attack_swing >= FxI(0)) sx += face_dir * FxTrunc(attack_swing * 5); // the lunge
     int sw = IS_MYTHIC_MONSTER(active_monster) ? 20 : 9;
     HGDIOBJ old = GetCurrentObject(hdc, OBJ_BRUSH); DrawSoftShadow(hdc, sx, sy + 19, sw + 2, 4, 160);
     if (active_monster == MONSTER_ZOMBIE) {
         int seed = FxTrunc(enemy_x * 13 + enemy_y * 7);
         int arms_out = ((FxMulI(world_tick, FX(0.3)) + seed) % 40) < 22; // reaches out some of the time
         int mode = BeginScaledDraw(hdc, sx, sy + 16, UndeadRaceScale(current_screen_index * 7 + current_enemy));
-        DrawZombieBody(hdc, sx, sy, seed, face_dir, arms_out, RGB(165, 185, 150));
+        DrawZombieBody(hdc, sx, sy, seed, face_dir, arms_out || attack_swing >= FxI(0), RGB(165, 185, 150));
         EndScaledDraw(hdc, mode);
     } else if (active_monster == MONSTER_GOBLIN) {
         if (bounty_hunter_active) DrawBountyHunter(hdc, sx, sy, face_dir);
@@ -870,7 +897,7 @@ void DrawDynamicEnemy(HDC hdc) {
     if (attack_swing >= FxI(0)) { // the swing shrinks or grows with the monster (dwarf skeletons swing small)
         int undead = active_monster == MONSTER_ZOMBIE || active_monster == MONSTER_SKELLY;
         int mode = undead ? BeginScaledDraw(hdc, sx, sy + 16, UndeadRaceScale(current_screen_index * 7 + current_enemy)) : 0;
-        DrawEnemySwing(hdc, sx, sy, face_dir, attack_swing);
+        DrawEnemySwing(hdc, sx, sy, face_dir, attack_swing, swing_step);
         if (undead) EndScaledDraw(hdc, mode);
     }
 }
