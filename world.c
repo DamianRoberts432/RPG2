@@ -860,7 +860,8 @@ void UpdateVillageNPCs(void) {
         if (npc->type != 8 && NpcRoutine(i)) continue;
         if (IsNearPoint(npc->x, npc->y, FxI(3))) {
             fx dx = player_x - npc->x, dy = player_y - npc->y;
-            npc->direction = FxAbs(dx) > FxAbs(dy) ? (dx < 0 ? FACE_LEFT : FACE_RIGHT) : (dy < 0 ? FACE_UP : FACE_DOWN);
+            int facing_job = NpcAtWork(i) && (NpcActivity(i) == NPC_WATER || NpcActivity(i) == NPC_BUILD); // keep facing the water or the frame
+            if (!facing_job) npc->direction = FxAbs(dx) > FxAbs(dy) ? (dx < 0 ? FACE_LEFT : FACE_RIGHT) : (dy < 0 ? FACE_UP : FACE_DOWN);
             if (npc->dialogue_cooldown == 0) {
                 const char *custom = CustomVillagerLine();
                 if (npc->type == 0 && custom && rand() % 2 == 0) npc->dialogue = custom;
