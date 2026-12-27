@@ -101,7 +101,7 @@ void ApplyClassAndRaceStats(void) {
     if (synergy >= 0) (*StatByIndex(synergy))++;
     for (int i = 0; i < STAT_COUNT; i++) {
         int *stat = StatByIndex(i);
-        *stat += stat_spent[i];
+        *stat += stat_spent[i] + TutorStatBonus(i); // gifts from masters' trials
         if (*stat > STAT_CAP) *stat = STAT_CAP;
     }
     max_stamina = FxI(100) + FxI(10) * stat_spent[2];

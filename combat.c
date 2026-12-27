@@ -290,6 +290,7 @@ void HandleEnemyDamage(fx dmg) {
         TryCardDrop(active_monster);
         NoteLegendaryKill(active_monster);
         NoteQuestKill(active_monster);
+        TutorNoteKill(active_monster);
     } else {
         sprintf(arpg_action_log, "%s: Hit for %s DMG! Remainder: %s", crit ? "CRITICAL" : "STRIKE", FxStr(dmg, 1), FxStr(enemy_hearts, 1));
     }
@@ -392,6 +393,18 @@ void SpawnScreenEnemies(void) {
     if (village_light_count > 0) n /= 3; // villages are mostly safe
     if (FolkRoadSafe()) n = 0; // the wardens keep the road between the sister towns clear
     for (int k = 0; k < n; k++) SpawnEnemyInFreeSlot();
+}
+
+// A master's guards or foe: spawn some, then turn up to `convert` live monsters
+// into a (and b on every other one), optionally angry and with set hearts.
+void SpawnTutorFoes(int spawn, int convert, MonsterType a, MonsterType b, int angry, fx hearts) {
+    for (int k = 0; k < spawn; k++) SpawnEnemyInFreeSlot();
+    for (int i = 0, k = 0; i < MAX_ENEMIES && k < convert; i++) {
+        if (enemies[i].hearts <= FxI(0) || IS_BOSS_MONSTER(enemies[i].type)) continue;
+        enemies[i].type = (k++ & 1) ? b : a; enemies[i].angry = angry;
+        if (hearts > FxI(0)) enemies[i].hearts = hearts;
+    }
+    SelectEnemy(current_enemy);
 }
 
 // Village raids: goblin bandits, already angry.
@@ -626,20 +639,19 @@ void FireClassAbility(void) {
             else if (player_facing == FACE_DOWN) summoned_zombie.y += FxI(1);
             else if (player_facing == FACE_LEFT) summoned_zombie.x -= FxI(1);
             else summoned_zombie.x += FxI(1);
-            // Ghost (fast, weakest, fades soonest) from level 1, Skeleton from 3,
-            // Zombie (hardest hitting, poison, lingers longest, extra MP) from 5.
-            // Each cast raises the next unlocked one.
-            static const int unlock_level[3] = { 5, 3, 1 };      // zombie, skeleton, ghost
+            // Ghost (fast, weakest, fades soonest) from the start; Skeleton and
+            // Zombie (hardest hitting, poison, lingers longest, extra MP) only once
+            // the swamp keep's necromancer has taught them. Each cast raises the next known one.
             static const fx summon_hp[3] = { FxI(4), FxI(5), FxI(2) };
             static const int summon_linger[3] = { 1200, 900, 600 }; // frames
             static const char *summon_msg[3] = { "NECROMANCY: A zombie claws its way from the earth! Its bite poisons.",
                                                  "NECROMANCY: A skeleton warrior rises to shield you!",
                                                  "NECROMANCY: A ghost drifts out of the veil!" };
-            int type = player_level >= unlock_level[next_summon_type] ? next_summon_type : SUMMON_GHOST;
+            int type = TutorSummonKnown(next_summon_type) ? next_summon_type : SUMMON_GHOST;
             fx summon_mp = CLASS_ABILITY_MP_COST + (type == SUMMON_ZOMBIE ? ZOMBIE_EXTRA_MP : FxI(0));
             if (player_mp < summon_mp) { sprintf(arpg_action_log, "ABILITY: Not enough magic (%d/%d MP).", FxTrunc(player_mp), FxTrunc(summon_mp)); return; }
             next_summon_type = type;
-            do next_summon_type = (next_summon_type + 1) % 3; while (player_level < unlock_level[next_summon_type]);
+            do next_summon_type = (next_summon_type + 1) % 3; while (!TutorSummonKnown(next_summon_type));
             summoned_zombie.type = type;
             summoned_zombie.hp = summon_hp[type]; summoned_zombie.timer = summon_linger[type];
             summoned_zombie.raise_frame = 0; summoned_zombie.attack_cooldown = 0;

@@ -989,6 +989,30 @@ static void DrawNpcProp(HDC hdc, int sx, int sy, int i) {
     }
 }
 
+// What marks a master out: a staff, and a hood or hat of their tradition.
+static void DrawTutorGarb(HDC hdc, int sx, int sy) {
+    int k = TutorKindHere();
+    COLORREF wood = RGB(110, 82, 54);
+    if (k != 1 && k != 5) PenLine(hdc, 2, wood, sx + 10, sy + 12, sx + 10, sy - 24); // a staff (not the dojo master or the warrior)
+    HBRUSH b = 0; HGDIOBJ ob, op = SelectObject(hdc, GetStockObject(NULL_PEN));
+    if (k == 0) { // necromancer: a dark hood and a skull atop the staff
+        POINT h[3] = { { sx - 7, sy - 13 }, { sx, sy - 28 }, { sx + 7, sy - 13 } };
+        b = CreateSolidBrush(RGB(48, 40, 54)); ob = SelectObject(hdc, b); Polygon(hdc, h, 3); SelectObject(hdc, ob); DeleteObject(b);
+        b = CreateSolidBrush(RGB(225, 220, 200)); ob = SelectObject(hdc, b); Ellipse(hdc, sx + 7, sy - 30, sx + 13, sy - 24); SelectObject(hdc, ob); DeleteObject(b);
+    } else if (k == 1) PenLine(hdc, 2, RGB(170, 40, 36), sx - 6, sy - 18, sx + 6, sy - 18); // dojo: a red headband
+    else if (k == 3 || k == 4) { // wizard: a tall grey-blue hat with an orb on the staff; witch: a broad green one
+        POINT h[3] = { { sx - (k == 4 ? 10 : 7), sy - 17 }, { sx + 1, sy - (k == 4 ? 31 : 36) }, { sx + (k == 4 ? 10 : 7), sy - 17 } };
+        b = CreateSolidBrush(k == 4 ? RGB(46, 70, 44) : RGB(70, 78, 110)); ob = SelectObject(hdc, b); Polygon(hdc, h, 3); SelectObject(hdc, ob); DeleteObject(b);
+        if (k == 3) { b = CreateSolidBrush(RGB(150, 200, 230)); ob = SelectObject(hdc, b); Ellipse(hdc, sx + 7, sy - 29, sx + 13, sy - 23); SelectObject(hdc, ob); DeleteObject(b); }
+    } else if (k == 5) { // old warrior: an iron cap and a sword at his side
+        b = CreateSolidBrush(RGB(120, 120, 126)); ob = SelectObject(hdc, b); Chord(hdc, sx - 7, sy - 24, sx + 7, sy - 12, sx + 7, sy - 18, sx - 7, sy - 18); SelectObject(hdc, ob); DeleteObject(b);
+        PenLine(hdc, 2, RGB(170, 172, 180), sx - 8, sy + 2, sx - 13, sy + 16);
+    } else { // hermit and elders: a long white beard
+        b = CreateSolidBrush(RGB(225, 222, 214)); ob = SelectObject(hdc, b); Ellipse(hdc, sx - 4, sy - 12, sx + 4, sy - 2); SelectObject(hdc, ob); DeleteObject(b);
+    }
+    SelectObject(hdc, op);
+}
+
 void DrawZeldaStyleVillager(HDC hdc, int sx, int sy, int npc_index, fx scale) {
     if (village_dwarves) scale = FxMul(scale, FX(0.85)); // dwarf holds: short, stocky and bearded
     if (village_elves) scale = FxMul(scale, FX(1.08)); // elves: a little taller
@@ -1170,6 +1194,7 @@ void DrawVillage(HDC hdc) {
             DrawZeldaStyleVillager(hdc, sx, sy, look, i == StoryKidNpc() ? FX(0.85) : NPC_SCALE); // little Pip is a child
             villager_facing = 0;
             DrawNpcProp(hdc, sx, sy, i);
+            if (village_npcs[i].type == TUTOR_NPC) DrawTutorGarb(hdc, sx, sy);
         }
         if (village_npcs[i].type == 6) DrawCrown(hdc, sx, sy - FxTrunc(19 * NPC_SCALE) - 2, 6);
         int near_talk = IsNearPoint(village_npcs[i].x, village_npcs[i].y, FxI(2));

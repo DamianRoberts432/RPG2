@@ -85,6 +85,7 @@ void HandleContextInteract(void) {
             return;
         }
     }
+    if (TutorInteract()) return; // the swamp keep's graves and crypt
     if (TryGearSwing()) return;
     if (TryClimbCliff()) return;
     if (BuildModeInteract()) return; // a repair target in build mode comes before the campfire
@@ -116,6 +117,7 @@ void HandleContextInteract(void) {
             static const int menus[7] = { TM_SMITH, TM_PETS, TM_CARDS, TM_KING, TM_BEGGAR, TM_ALTAR, TM_BANK };
             OpenTownMenu(menus[village_npcs[i].type - 3]);
         } else if (village_npcs[i].type == 0 || village_npcs[i].type == 2) { if (!VillagerQuestTalk()) OpenVillagerTalk(i); }
+        else if (village_npcs[i].type == TUTOR_NPC) OpenVillagerTalk(i);
         else strcpy(arpg_action_log, village_npcs[i].dialogue);
         return;
     }
