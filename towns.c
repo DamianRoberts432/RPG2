@@ -51,6 +51,42 @@ int VillageBlocksAt(int x, int y) {
     return ((y == 6 || y == 24) && x >= 5 && x <= 25) || ((x == 5 || x == 25) && y >= 6 && y <= 24);
 }
 
+// The next stage's building site: a 2x2 patch of open ground clear of homes,
+// walls and paths, picked from a few fixed spots and cached per screen.
+static int site_screen = -1, site_stage = -1, site_c = -1, site_r = -1;
+int VillageBuildSite(fx *x, fx *y, int *pct) {
+    int i = HereIndex();
+    if (i < 0 || vg[i].stage >= TOP_STAGE || vg[i].raid) return 0;
+    if (site_screen != current_screen_index || site_stage != vg[i].stage) { // homes appear as a camp grows: pick again
+        static const int8_t cand[6][2] = { { 19, 12 }, { 10, 12 }, { 19, 19 }, { 10, 19 }, { 15, 10 }, { 15, 20 } };
+        site_screen = current_screen_index; site_stage = vg[i].stage; site_c = -1;
+        for (int k = 0; k < 6 && site_c < 0; k++) {
+            int c = cand[k][0] + MAP_MID, r = cand[k][1] + MAP_MID, ok = 1;
+            for (int h = 0; h < 5 && ok; h++) { fx hx, hy; if (VillageHomeCentre(h, &hx, &hy) && abs(FxTrunc(hx) - c - 1) < 4 && abs(FxTrunc(hy) - r - 1) < 4) ok = 0; }
+            for (int dy = 0; dy < 2 && ok; dy++) for (int dx = 0; dx < 2; dx++)
+                if (VISUAL_MAP[r + dy][c + dx] != 0 || VillageBlocksAt(c + dx, r + dy) || FootpathAt(c + dx, r + dy) || HighwayAt(c + dx, r + dy)) ok = 0;
+            if (ok) { site_c = c; site_r = r; }
+        }
+    }
+    if (site_c < 0) return 0;
+    *x = FxI(site_c + 1); *y = FxI(site_r + 1);
+    *pct = vg[i].stage < 3 ? vg[i].growth : 35; // walled and up: the footings wait for the foreman's goods
+    return 1;
+}
+
+// Builders tell the hero how far the next stage has got when they walk up to the site.
+static void BuildSiteNews(int i) {
+    static int was_near = 0;
+    fx bx, by; int pct, close = 0;
+    if (VillageBuildSite(&bx, &by, &pct)) close = IsNearPoint(bx, by, FX(2.5));
+    if (close && !was_near) {
+        const char *next = stage_names[vg[i].stage + 1];
+        if (vg[i].stage < 3) snprintf(arpg_action_log, sizeof(arpg_action_log), "BUILDERS: The %s is %d%% framed. Every day the village stands safe, it rises.", next, pct);
+        else snprintf(arpg_action_log, sizeof(arpg_action_log), "BUILDERS: The footings for the %s are laid. The foreman needs goods to raise it.", next);
+    }
+    was_near = close;
+}
+
 static void NewParty(SettlerParty *p) {
     int gx, gy;
     p->active = 0;
@@ -184,7 +220,7 @@ void UpdateTownGrowth(void) {
     if (h != last_hour) { last_hour = h; MoveSettlers(); }
     if (day != last_day) { last_day = day; DailyGrowth(); }
     int i = HereIndex();
-    if (i >= 0) ForemanTurnIn(i);
+    if (i >= 0) { ForemanTurnIn(i); BuildSiteNews(i); }
     if (i < 0 || vg[i].raid != 2 || AliveEnemies() > 0) return;
     char nm[24]; VillageNameAt(vg[i].gx, vg[i].gy, nm, sizeof(nm));
     vg[i].raid = 0;
@@ -213,7 +249,7 @@ static void AddSettlersHere(void) {
 // Called once a screen is built: the village banner, raid bandits and any settlers passing through.
 void TownGrowthOnEnter(void) {
     int i = HereIndex();
-    town_banner_sub[0] = 0;
+    town_banner_sub[0] = 0; site_screen = -1;
     if (in_cave == 0 && current_screen_index < 20000 && WorldSiteAt(screen_grid_x, screen_grid_y) == SITE_ELF) {
         static const char *a[8] = { "Sil", "Ael", "Lor", "Ith", "Cael", "Mir", "Nyl", "Fae" }, *b[6] = { "vanor", "dell", "thien", "wen", "andor", "ireth" };
         unsigned h = Hash((unsigned)(screen_grid_y * META_GRID_SIZE + screen_grid_x) ^ world_seed);
@@ -245,9 +281,41 @@ void TownGrowthOnEnter(void) {
     AddSettlersHere();
 }
 
+static void SiteLine(HDC hdc, int w, COLORREF c, int x0, int y0, int x1, int y1) {
+    HPEN p = CreatePen(PS_SOLID, w, c); HGDIOBJ o = SelectObject(hdc, p);
+    MoveToEx(hdc, x0, y0, NULL); LineTo(hdc, x1, y1);
+    SelectObject(hdc, o); DeleteObject(p);
+}
+// The next stage going up: stone footings, then posts that rise with the
+// village's growth, beams at 40%, rafters at 70%, with lumber and stone piled by.
+static void DrawVillageBuildSite(HDC hdc) {
+    fx bx, by; int pct;
+    if (!VillageBuildSite(&bx, &by, &pct)) return;
+    COLORREF wood = RGB(118, 88, 58), dark = RGB(84, 62, 42), stone = RGB(132, 128, 118);
+    int px[4], py[4], h = 6 + pct * 24 / 100;
+    static const int8_t cx[4] = { -1, 1, 1, -1 }, cy[4] = { -1, -1, 1, 1 };
+    for (int k = 0; k < 4; k++) { GetIsoCoords(bx + FxI(cx[k]), by + FxI(cy[k]), &px[k], &py[k]); py[k] += TILE_HEIGHT / 2; }
+    for (int k = 0; k < 4; k++) SiteLine(hdc, 3, stone, px[k], py[k], px[(k + 1) & 3], py[(k + 1) & 3]); // footings
+    static const int order[4] = { 0, 1, 3, 2 }; // back posts first
+    for (int n = 0; n < 4; n++) { int k = order[n]; SiteLine(hdc, 3, n < 2 ? dark : wood, px[k], py[k], px[k], py[k] - h); }
+    if (pct >= 40) for (int k = 0; k < 4; k++) SiteLine(hdc, 2, wood, px[k], py[k] - h, px[(k + 1) & 3], py[(k + 1) & 3] - h);
+    if (pct >= 70) {
+        int rx = (px[0] + px[2]) / 2, ry = (py[0] + py[2]) / 2 - h - 14;
+        for (int k = 0; k < 4; k++) SiteLine(hdc, 2, dark, px[k], py[k] - h, rx, ry);
+    }
+    int lx, ly, sx, sy;
+    GetIsoCoords(bx + FX(1.8), by - FX(0.6), &lx, &ly); ly += TILE_HEIGHT / 2;
+    for (int k = 0; k < 3; k++) SiteLine(hdc, 3, k & 1 ? dark : wood, lx - 10 + k, ly - k * 3, lx + 8 + k, ly - 4 - k * 3); // a stack of planks
+    GetIsoCoords(bx - FX(0.6), by + FX(1.8), &sx, &sy); sy += TILE_HEIGHT / 2;
+    HBRUSH sb = CreateSolidBrush(stone); HGDIOBJ ob = SelectObject(hdc, sb), op = SelectObject(hdc, GetStockObject(NULL_PEN));
+    for (int k = 0; k < 3; k++) Ellipse(hdc, sx - 8 + k * 5, sy - 4 - (k == 1) * 4, sx - 2 + k * 5, sy + 1 - (k == 1) * 4);
+    SelectObject(hdc, ob); SelectObject(hdc, op); DeleteObject(sb);
+}
+
 // Crop fields and a turning windmill from stage 2, a wooden palisade at stage 3.
 void DrawVillageGrowth(HDC hdc) {
     int st = VillageStageHere();
+    DrawVillageBuildSite(hdc);
     if (st < 2) return;
     HPEN no_pen = (HPEN)GetStockObject(NULL_PEN);
     HGDIOBJ old_pen = SelectObject(hdc, no_pen);
