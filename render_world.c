@@ -1377,11 +1377,13 @@ fx DoorwayCamera(void) {
         if (swing_frame > 0 || (ToolEquipped("Climbing Gear") && (IsCliffTile(ac, ar) || IsCliffTile(hc, hr)))) { // cliff work: side-on to the rock face
             side = FxI(1); if (target < FX(0.5)) target = FX(0.5);
         }
-        if (current_biome == BIOME_FOREST) { // under the edge of a big canopy
-            int trees = 0;
-            for (int r = hr - 2; r <= hr + 2; r++) for (int c = hc - 2; c <= hc + 2; c++)
-                trees += r >= 0 && c >= 0 && r < MAP_SIZE && c < MAP_SIZE && VISUAL_MAP[r][c] == 11;
-            if (trees >= 7 && target < FX(0.5)) target = FX(0.5);
+        if (current_biome == BIOME_FOREST) { // walking in under a big canopy: a dense stand all round, closing in overhead
+            int trees = 0, close = 0;
+            for (int r = hr - 2; r <= hr + 2; r++) for (int c = hc - 2; c <= hc + 2; c++) {
+                int t = r >= 0 && c >= 0 && r < MAP_SIZE && c < MAP_SIZE && VISUAL_MAP[r][c] == 11;
+                trees += t; close += t && abs(r - hr) <= 1 && abs(c - hc) <= 1;
+            }
+            if (trees >= 12 && close >= 5 && target < FX(0.5)) target = FX(0.5); // not just passing a few trees by a clearing
         }
         fx d = OverheadDistance(player_x, player_y);
         if (torch_gate_x >= 0) { // a cave mouth looms the same way
