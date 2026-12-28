@@ -321,7 +321,7 @@ static void DrawDeciduousCanopy(HDC hdc, int sx, int sy, int tile_seed) {
         { RGB(190, 95, 30), RGB(215, 125, 40), RGB(240, 160, 60) },
         { RGB(150, 45, 30), RGB(180, 65, 40), RGB(210, 95, 50) },
         { RGB(190, 150, 35), RGB(215, 180, 55), RGB(235, 205, 85) } };
-    if (current_season == SEASON_WINTER) {
+    if (current_season == SEASON_WINTER || screen_wasteland) {
         // The tapering trunk is drawn with the tree; it forks here into branches
         // that go from a thick limb at the elbow to a thin twig at the tip.
         static const signed char limb[4][6] = { { 0, 2, -6, -3, -11, -8 }, { 0, -2, 6, -7, 11, -12 }, { 0, -6, -3, -12, -5, -17 }, { 0, -10, 0, -15, 1, -20 } };
@@ -535,7 +535,7 @@ void DrawLowPolyTree(HDC hdc, int sx, int sy, int tile_seed) {
             LineTo(hdc, x0 + swing / 4, y0 + len / 3); LineTo(hdc, x0 + swing * 2 / 3, y0 + len * 2 / 3); LineTo(hdc, x0 + swing, y0 + len);
         }
         SelectObject(hdc, prev_pen); DeleteObject(p1); DeleteObject(p2);
-    } else if (deciduous) {
+    } else if (deciduous || kind == TREE_BARE) { // wasteland snags of either kind carry bare branches
         DrawDeciduousCanopy(hdc, sx, sy, tile_seed);
     } else if (kind == TREE_PINE) {
         DrawPineSprite(hdc, root_x, sx, sy + 24, tile_seed);
@@ -558,7 +558,7 @@ void DrawLowPolyTree(HDC hdc, int sx, int sy, int tile_seed) {
             Polygon(hdc, right_facet, 3); SelectObject(hdc, prev2); DeleteObject(f2);
         }
     }
-    if (TreeHasApples(tile_seed) && deciduous && !willow && current_season != SEASON_WINTER) { // apples hang inside the leaf blobs
+    if (TreeHasApples(tile_seed) && deciduous && !willow && kind != TREE_BARE) { // apples hang inside the leaf blobs
         static const int ax[3] = { -11, 7, 2 }, ay[3] = { -3, 1, -15 };
         HBRUSH apple = CreateSolidBrush(RGB(210, 45, 35)); HGDIOBJ old_apple = SelectObject(hdc, apple), op_apple = SelectObject(hdc, GetStockObject(NULL_PEN));
         for (int k = 0; k < 3; k++) {
