@@ -11,6 +11,7 @@ import sys
 from PIL import Image, ImageFilter
 
 SPRITE_H = 56  # drawn at this height for a full-grown pine; giants are scaled up
+SMOOTH = 7  # median size that irons the render's crayon strokes into flat, computer-shaded facets
 
 def is_bg(p):
     r, g, b = p[:3]
@@ -54,16 +55,17 @@ def tree_rgba(rendered, hand, box):
     inside = [[not is_bg(rp[x, y]) for x in range(W)] for y in range(H)]
     cells = [rp[x, y] for y in range(0, H, 3) for x in range(0, W, 3) if inside[y][x]]
     if cells and sum(c[1] - c[0] for c in cells) / len(cells) < 25:  # the render came out grey-olive: keep the sketch's greens
-        rp = hp
+        rp = hp; r = h
         inside = [[inside[y][x] and not is_bg(hp[x, y]) for x in range(W)] for y in range(H)]
+    cp = r.filter(ImageFilter.MedianFilter(SMOOTH)).load()  # smooth the colour into clean facets, keeping the tier edges
     for y in range(H):
         for x in range(W):
             if inside[y][x]:
-                grain = (lum(hp[x, y]) - lum(bp[x, y])) * 6 // 10  # pencil strokes, not the sketch's colours
-                c = rp[x, y]
+                grain = (lum(hp[x, y]) - lum(bp[x, y])) * 2 // 10  # a faint trace of the pencil strokes, not the sketch's colours
+                c = rp[x, y] if lum(rp[x, y]) < lum(cp[x, y]) - 45 else cp[x, y]  # the dark tier lines stay crisp
                 op[x, y] = (max(0, min(255, c[0] + grain)), max(0, min(255, c[1] + grain)), max(0, min(255, c[2] + grain)), 255)
-            elif not is_bg(hp[x, y]) and lum(hp[x, y]) < 150:  # a pencil line past the rendered edge: keep it if it is near
-                near = any(inside[yy][xx] for yy in range(max(0, y - 6), min(H, y + 7), 3) for xx in range(max(0, x - 6), min(W, x + 7), 3))
+            elif not is_bg(hp[x, y]) and lum(hp[x, y]) < 90:  # a pencil line past the rendered edge: keep it if it is near
+                near = any(inside[yy][xx] for yy in range(max(0, y - 2), min(H, y + 3)) for xx in range(max(0, x - 2), min(W, x + 3)))
                 if near:
                     c = hp[x, y]; op[x, y] = (c[0] * 6 // 10, c[1] * 7 // 10, c[2] * 6 // 10, 255)
     bb = out.getbbox()
@@ -91,10 +93,11 @@ def stray_needles(spr, seed):
     for y in range(H // 5, H - 6):
         if not rows[y] or width[y] < max(width[max(0, y - 2):y + 3]): continue
         k = (seed * 31 + y * 7) % 5
+        if (seed + y) % 3: continue  # only now and then
         for side in (-1, 1):
             x = rows[y][0] if side < 0 else rows[y][1]
             c = px[x, y]; c = (c[0] * 7 // 10, c[1] * 7 // 10, c[2] * 7 // 10, 255)
-            length = 2 + (k + (side > 0)) % 2
+            length = 1 + (k + (side > 0)) % 2
             for i in range(1, length + 1):
                 nx, ny = x + side * i, y + (i + 1) // 2
                 if 0 <= nx < W and ny < H and not px[nx, ny][3]: px[nx, ny] = c
