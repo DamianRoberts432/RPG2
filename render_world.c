@@ -1,4 +1,5 @@
 #include "game.h"
+#include "pine_sprites.h"
 #include "worldlife.h"
 #include "procmath.h"
 
@@ -320,7 +321,7 @@ static void DrawDeciduousCanopy(HDC hdc, int sx, int sy, int tile_seed) {
         { RGB(190, 95, 30), RGB(215, 125, 40), RGB(240, 160, 60) },
         { RGB(150, 45, 30), RGB(180, 65, 40), RGB(210, 95, 50) },
         { RGB(190, 150, 35), RGB(215, 180, 55), RGB(235, 205, 85) } };
-    if (current_season == SEASON_WINTER) {
+    if (current_season == SEASON_WINTER || screen_wasteland) {
         // The tapering trunk is drawn with the tree; it forks here into branches
         // that go from a thick limb at the elbow to a thin twig at the tip.
         static const signed char limb[4][6] = { { 0, 2, -6, -3, -11, -8 }, { 0, -2, 6, -7, 11, -12 }, { 0, -6, -3, -12, -5, -17 }, { 0, -10, 0, -15, 1, -20 } };
@@ -388,7 +389,75 @@ static int TreeSwayPx(int tile_seed) {
     return FxTrunc(FxSinTurn((uint32_t)phase << 27) * 2) * (3 + abs(wind_dir)) / 3;
 }
 static int TreeTallPx(int tile_seed) {
-    return current_biome == BIOME_FOREST && IsBigTree(tile_seed) ? 16 : 0; // only giants stand on a long trunk
+    return current_biome == BIOME_FOREST && IsBigTree(tile_seed) && TreeKind(tile_seed) != TREE_PINE ? 16 : 0; // only broad giants stand on a long trunk; a pine giant is just a bigger sprite
+}
+
+// Pines are the hand-drawn sprites in pine_sprites.c: 4bpp, one 16-colour palette
+// each, scaled to the tree's size (VDP1 scaled sprites on a Saturn). Snow is a
+// second palette with the sunlit greens whitened, so it costs no extra pixels.
+// The canopy sways over a rooted trunk, and a pine with the hero just behind it
+// goes half see-through (VDP1 half-transparency).
+#define PINE_TRUNK_ROWS 7
+// A squared-off stump, drawn as a little isometric block (shaded left face,
+// lit right face, top) with the faintest outline: three flat VDP1 quads.
+static void DrawStumpBlock(HDC hdc, int x, int foot_y, int hw, int h) {
+    int s = hw / 2 + 1, t = foot_y - h;
+    POINT lf[] = { {x - hw, t - s}, {x, t}, {x, foot_y}, {x - hw, foot_y - s} };
+    POINT rf[] = { {x, t}, {x + hw, t - s}, {x + hw, foot_y - s}, {x, foot_y} };
+    POINT tp[] = { {x - hw, t - s}, {x, t - 2 * s}, {x + hw, t - s}, {x, t} };
+    int tone = pal_tone; pal_tone = PT_NATURE; // bark keeps its brown, not the leaf tone
+    HPEN pen = CreatePen(PS_SOLID, 1, RGB(74, 54, 40)); HGDIOBJ op = SelectObject(hdc, pen);
+    HBRUSH dk = CreateSolidBrush(RGB(92, 66, 48)), lt = CreateSolidBrush(RGB(134, 98, 68)), tb = CreateSolidBrush(RGB(158, 124, 88));
+    HGDIOBJ ob = SelectObject(hdc, dk); Polygon(hdc, lf, 4);
+    SelectObject(hdc, lt); Polygon(hdc, rf, 4);
+    SelectObject(hdc, tb); Polygon(hdc, tp, 4);
+    SelectObject(hdc, ob); SelectObject(hdc, op); DeleteObject(dk); DeleteObject(lt); DeleteObject(tb); DeleteObject(pen);
+    pal_tone = tone;
+}
+#define PINE_SCALE FX(0.86)     // a grown pine stands about 48 px tall
+#define PINE_GIANT_SCALE FX(1.3)
+static void DrawPineSprite(HDC hdc, int root_x, int sway_x, int foot_y, int tile_seed) {
+    static HDC atlas; static uint32_t *apx; static int atlas_look = -1, atlas_w, row_h, col_x[PINE_SPRITE_N];
+    int look = look_natural && pal_world;
+    if (!atlas) {
+        for (int k = 0; k < PINE_SPRITE_N; k++) { col_x[k] = atlas_w; atlas_w += pine_sprites[k].w; if (pine_sprites[k].h > row_h) row_h = pine_sprites[k].h; }
+        BITMAPINFO bi = { { sizeof(BITMAPINFOHEADER), atlas_w, -2 * row_h, 1, 32, BI_RGB, 0, 0, 0, 0, 0 } };
+        HBITMAP bm = CreateDIBSection(hdc, &bi, DIB_RGB_COLORS, (void **)&apx, NULL, 0);
+        if (!bm || !apx) { if (bm) DeleteObject(bm); return; }
+        atlas = CreateCompatibleDC(hdc); SelectObject(atlas, bm);
+    }
+    if (atlas_look != look) { // unpack every sprite twice (green, snowy) through the current look's palette
+        int tone = pal_tone; pal_tone = PT_NATURE; // muted like the rest of nature, but keeping the drawing's greens (not the cooler leaf tone)
+        for (int k = 0; k < PINE_SPRITE_N; k++) for (int snow = 0; snow < 2; snow++) {
+            const PineSprite *sp = &pine_sprites[k];
+            uint32_t lut[16] = { 0 };
+            for (int i = 1; i < 16; i++) {
+                int v = sp->pal[i], r = (v & 31) << 3, g = (v >> 5 & 31) << 3, b = (v >> 10 & 31) << 3;
+                COLORREF c = PalColor(RGB(r, g, b));
+                r = GetRValue(c); g = GetGValue(c); b = GetBValue(c);
+                int w = !snow || i == 15 ? 0 : (r * 77 + g * 150 + b * 29) >> 8 > 120 ? 75 : 18; // snow sits on the sunlit needles
+                r += (236 - r) * w / 100; g += (241 - g) * w / 100; b += (248 - b) * w / 100;
+                lut[i] = 0xFF000000u | (uint32_t)r << 16 | (uint32_t)g << 8 | (uint32_t)b;
+            }
+            for (int y = 0; y < sp->h; y++) for (int x = 0; x < sp->w; x++) {
+                int n = y * sp->w + x, v = sp->px[n >> 1] >> (n & 1 ? 0 : 4) & 15;
+                apx[(snow * row_h + y) * atlas_w + col_x[k] + x] = lut[v];
+            }
+        }
+        pal_tone = tone; atlas_look = look;
+    }
+    int k = (int)((unsigned)RainHash(tile_seed * 5 + 3) % PINE_SPRITE_N), r = tile_seed / MAP_SIZE, c = tile_seed % MAP_SIZE;
+    const PineSprite *sp = &pine_sprites[k];
+    fx scale = IsBigTree(tile_seed) ? PINE_GIANT_SCALE : PINE_SCALE;
+    int dw = FxTrunc(sp->w * scale), dh = FxTrunc(sp->h * scale), ox = FxTrunc(sp->ox * scale), th = FxTrunc(PINE_TRUNK_ROWS * scale);
+    fx depth = FxI(c + r) - (player_x + player_y), across = FxI(c - r) - (player_x - player_y);
+    int lacy = depth > FX(0.3) && depth < FxI(5) && across > -FX(2.5) && across < FX(2.5); // hero just behind: see-through needles
+    int row = snow_cover > FX(0.25) ? row_h : 0;
+    BLENDFUNCTION bf = { AC_SRC_OVER, 0, (BYTE)(lacy ? 130 : 255), AC_SRC_ALPHA };
+    int hw = (FxTrunc(sp->trunk_w * scale) + 3) / 2; if (hw < 3) hw = 3;
+    DrawStumpBlock(hdc, root_x, foot_y, hw, th + 1); // the lowest needles cover its top
+    AlphaBlend(hdc, sway_x - ox, foot_y - dh, dw, dh - th, atlas, col_x[k], row, sp->w, sp->h - PINE_TRUNK_ROWS, bf);
+    AlphaBlend(hdc, root_x - ox, foot_y - th, dw, th, atlas, col_x[k], row + sp->h - PINE_TRUNK_ROWS, sp->w, PINE_TRUNK_ROWS, bf);
 }
 
 void DrawBigCrown(HDC hdc, int sx, int sy, int tile_seed) {
@@ -397,27 +466,7 @@ void DrawBigCrown(HDC hdc, int sx, int sy, int tile_seed) {
     fx depth = FxI(c + r) - (player_x + player_y), across = FxI(c - r) - (player_x - player_y);
     int lacy = depth > FX(0.3) && depth < FxI(5) && across > -FX(2.5) && across < FX(2.5); // hero just behind: see-through leaves
     HPEN ink = InkPen(RGB(24, 48, 28)); HGDIOBJ op = SelectObject(hdc, ink); // outlined like the cacti
-    if (!broad) { // a pine giant: three more tiers of the same pine, tapering to a point
-        int heights[] = { -10, -20, -30 }, widths[] = { 16, 12, 8 };
-        COLORREF shades[] = { RGB(55, 125, 45), RGB(75, 150, 60), RGB(95, 180, 75) };
-        for (int i = 0; i < 3; i++) {
-            POINT cap[] = { {sx, sy + heights[i] - 12}, {sx + widths[i], sy + heights[i] + 4}, {sx, sy + heights[i] + 8}, {sx - widths[i], sy + heights[i] + 4} };
-            if (lacy) { HRGN rg = CreatePolygonRgn(cap, 4, WINDING); AlphaRegion(hdc, rg, shades[i], 120); DeleteObject(rg); }
-            else { HBRUSH b = CreateSolidBrush(shades[i]); HGDIOBJ ob = SelectObject(hdc, b); Polygon(hdc, cap, 4); SelectObject(hdc, ob); DeleteObject(b); }
-            if (snow_cover > FX(0.25)) { // the same snow bands as the tiers below
-                int y = sy + heights[i], w = widths[i] * 4 / 5; POINT sn[] = { {sx, y - 12}, {sx + w, y + 1}, {sx, y + 4}, {sx - w, y + 1} };
-                if (lacy) { HRGN rg = CreatePolygonRgn(sn, 4, WINDING); AlphaRegion(hdc, rg, RGB(236, 241, 248), 120); DeleteObject(rg); }
-                else { HBRUSH b = CreateSolidBrush(RGB(236, 241, 248)); HGDIOBJ ob = SelectObject(hdc, b); { HGDIOBJ np_ = SelectObject(hdc, GetStockObject(NULL_PEN)); Polygon(hdc, sn, 4); SelectObject(hdc, np_); } SelectObject(hdc, ob); DeleteObject(b); }
-            }
-        }
-        if (snow_cover > FX(0.25)) {
-            HBRUSH sb = CreateSolidBrush(RGB(240, 244, 250)); HGDIOBJ ob = SelectObject(hdc, sb);
-            POINT cap[] = { {sx, sy - 42}, {sx + 6, sy - 33}, {sx, sy - 31}, {sx - 6, sy - 33} };
-            SelectObject(hdc, GetStockObject(NULL_PEN)); Polygon(hdc, cap, 4); SelectObject(hdc, ob); DeleteObject(sb);
-        }
-        SelectObject(hdc, op); DeleteObject(ink);
-        return;
-    }
+    if (!broad) { SelectObject(hdc, op); DeleteObject(ink); return; } // a pine giant is one larger sprite, drawn with the tree
     HBRUSH bark = CreateSolidBrush(RGB(115, 82, 60)); HGDIOBJ ob = SelectObject(hdc, bark);
     if (current_season == SEASON_WINTER) { // a giant's high bare crown: the tapering trunk (drawn with the tree) forks into thinning branches
         static const signed char limb[5][6] = { // start, elbow, tip: thick to the elbow, then a thin twig
@@ -471,13 +520,15 @@ void DrawLowPolyTree(HDC hdc, int sx, int sy, int tile_seed) {
     sx += TreeSwayPx(tile_seed);
     int lean = (sx - root_x) / 2;
     int tall = TreeTallPx(tile_seed); // forest giants: a long bare trunk lifts the crown high
-    int kind = TreeKind(tile_seed), tw = kind == TREE_SAPLING ? 2 : 4, top = kind == TREE_SAPLING ? sy + 18 : sy + 10 - tall; // a sapling has a thin, short stem
-    HBRUSH b; HGDIOBJ old;
+    int kind = TreeKind(tile_seed), tw = kind == TREE_SAPLING ? 3 : 4, top = kind == TREE_SAPLING ? sy + 19 : sy + 10 - tall; // a sapling stands on a short stump
+    HBRUSH b; HGDIOBJ old = NULL;
     if (kind == TREE_BARE) { // one tapering piece from a flared root up into the branches
         int up = sy - tall - (IsBigTree(tile_seed) ? 40 : 12); // giants carry on up into their high crown
         POINT trunk[] = {{root_x - tw - 2, sy + 24}, {root_x - tw, sy + 20}, {root_x - 2 + lean, top}, {sx - 1, up}, {sx + 1, up}, {root_x + 2 + lean, top}, {root_x + tw, sy + 20}, {root_x + tw + 2, sy + 24}};
         b = CreateSolidBrush(RGB(115, 82, 60)); old = SelectObject(hdc, b); Polygon(hdc, trunk, 8); SelectObject(hdc, old); DeleteObject(b);
-    } else {
+    } else if (kind == TREE_SAPLING) {
+        DrawStumpBlock(hdc, root_x, sy + 24, tw, 5);
+    } else if (kind != TREE_PINE) { // a pine draws its own stump
         POINT trunk[] = {{root_x - tw + lean, top}, {root_x + tw + lean, top}, {root_x + tw, sy + 24}, {root_x - tw, sy + 24}};
         b = CreateSolidBrush(RGB(130, 95, 70)); old = SelectObject(hdc, b); Polygon(hdc, trunk, 4); SelectObject(hdc, old); DeleteObject(b);
     }
@@ -504,33 +555,12 @@ void DrawLowPolyTree(HDC hdc, int sx, int sy, int tile_seed) {
             LineTo(hdc, x0 + swing / 4, y0 + len / 3); LineTo(hdc, x0 + swing * 2 / 3, y0 + len * 2 / 3); LineTo(hdc, x0 + swing, y0 + len);
         }
         SelectObject(hdc, prev_pen); DeleteObject(p1); DeleteObject(p2);
-    } else if (deciduous) {
+    } else if (deciduous || kind == TREE_BARE) { // wasteland snags of either kind carry bare branches
         DrawDeciduousCanopy(hdc, sx, sy, tile_seed);
-    } else if (tile_seed % 2 == 0) {
-        int heights[] = {12, 4, -4}, widths[] = {20, 16, 12};
-        COLORREF shades[] = {RGB(55, 125, 45), RGB(75, 150, 60), RGB(95, 180, 75)};
-        for (int i = 0; i < 3; i++) {
-            POINT cap[] = {{sx, sy + heights[i] - 12}, {sx + widths[i], sy + heights[i] + 4}, {sx, sy + heights[i] + 8}, {sx - widths[i], sy + heights[i] + 4}};
-            b = CreateSolidBrush(shades[i]); HGDIOBJ prev = SelectObject(hdc, b); Polygon(hdc, cap, 4); SelectObject(hdc, prev); DeleteObject(b); if (snow_cover > FX(0.25)) { // snow lies on each tier, leaving its green lower rim showing
-                int y = sy + heights[i], w = widths[i] * 4 / 5; POINT sn[] = {{sx, y - 12}, {sx + w, y + 1}, {sx, y + 4}, {sx - w, y + 1}};
-                b = CreateSolidBrush(RGB(236, 241, 248)); prev = SelectObject(hdc, b); { HGDIOBJ np_ = SelectObject(hdc, GetStockObject(NULL_PEN)); Polygon(hdc, sn, 4); SelectObject(hdc, np_); } SelectObject(hdc, prev); DeleteObject(b);
-            }
-        }
-    } else {
-        // "Virtua Racing" style saplings start out noticeably smaller than
-        // the full 3-polygon trees, then gradually grow into that full-size
-        // 3-polygon shape once enough world time has passed on this tile.
-        if (kind == TREE_PINE) {
-            int heights[] = {12, 4, -4}, widths[] = {20, 16, 12};
-            COLORREF shades[] = {RGB(55, 125, 45), RGB(75, 150, 60), RGB(95, 180, 75)};
-            for (int i = 0; i < 3; i++) {
-                POINT cap[] = {{sx, sy + heights[i] - 12}, {sx + widths[i], sy + heights[i] + 4}, {sx, sy + heights[i] + 8}, {sx - widths[i], sy + heights[i] + 4}};
-                b = CreateSolidBrush(shades[i]); HGDIOBJ prev = SelectObject(hdc, b); Polygon(hdc, cap, 4); SelectObject(hdc, prev); DeleteObject(b); if (snow_cover > FX(0.25)) { // snow lies on each tier, leaving its green lower rim showing
-                int y = sy + heights[i], w = widths[i] * 4 / 5; POINT sn[] = {{sx, y - 12}, {sx + w, y + 1}, {sx, y + 4}, {sx - w, y + 1}};
-                b = CreateSolidBrush(RGB(236, 241, 248)); prev = SelectObject(hdc, b); { HGDIOBJ np_ = SelectObject(hdc, GetStockObject(NULL_PEN)); Polygon(hdc, sn, 4); SelectObject(hdc, np_); } SelectObject(hdc, prev); DeleteObject(b);
-            }
-            }
-        } else {
+    } else if (kind == TREE_PINE) {
+        DrawPineSprite(hdc, root_x, sx, sy + 24, tile_seed);
+    } else { // a sapling: a plain green pyramid, lit and shaded faces, on its stump
+        {
             fx grow_scale = SaplingGrowth(tile_seed);
             int ax = sx, ay = sy + 20; // sits on its short stem, so growth stretches upward, not down through the soil
             POINT raw_left[] = {{sx, sy - 10}, {sx - 18, sy + 14}, {sx, sy + 20}};
@@ -542,18 +572,13 @@ void DrawLowPolyTree(HDC hdc, int sx, int sy, int tile_seed) {
                 right_facet[i].x = ax + (LONG)FxTrunc((raw_right[i].x - ax) * grow_scale);
                 right_facet[i].y = ay + (LONG)FxTrunc((raw_right[i].y - ay) * grow_scale);
             }
-            HBRUSH f1 = CreateSolidBrush(RGB(45, 145, 75)); HGDIOBJ prev1 = SelectObject(hdc, f1);
+            HBRUSH f1 = CreateSolidBrush(RGB(58, 104, 44)); HGDIOBJ prev1 = SelectObject(hdc, f1);
             Polygon(hdc, left_facet, 3); SelectObject(hdc, prev1); DeleteObject(f1);
-            HBRUSH f2 = CreateSolidBrush(RGB(65, 175, 95)); HGDIOBJ prev2 = SelectObject(hdc, f2);
+            HBRUSH f2 = CreateSolidBrush(RGB(112, 160, 62)); HGDIOBJ prev2 = SelectObject(hdc, f2);
             Polygon(hdc, right_facet, 3); SelectObject(hdc, prev2); DeleteObject(f2);
         }
     }
-    if (!deciduous && snow_cover > FX(0.25) && kind == TREE_PINE) {
-        HBRUSH snow_b = CreateSolidBrush(RGB(240, 244, 250)); HGDIOBJ prev_snow = SelectObject(hdc, snow_b);
-        POINT cap[] = {{sx, sy - 16}, {sx + 8, sy - 5}, {sx, sy - 2}, {sx - 8, sy - 5}};
-        SelectObject(hdc, GetStockObject(NULL_PEN)); Polygon(hdc, cap, 4); SelectObject(hdc, ink); SelectObject(hdc, prev_snow); DeleteObject(snow_b);
-    }
-    if (TreeHasApples(tile_seed) && deciduous && !willow && current_season != SEASON_WINTER) { // apples hang inside the leaf blobs
+    if (TreeHasApples(tile_seed) && deciduous && !willow && kind != TREE_BARE) { // apples hang inside the leaf blobs
         static const int ax[3] = { -11, 7, 2 }, ay[3] = { -3, 1, -15 };
         HBRUSH apple = CreateSolidBrush(RGB(210, 45, 35)); HGDIOBJ old_apple = SelectObject(hdc, apple), op_apple = SelectObject(hdc, GetStockObject(NULL_PEN));
         for (int k = 0; k < 3; k++) {
@@ -562,7 +587,8 @@ void DrawLowPolyTree(HDC hdc, int sx, int sy, int tile_seed) {
         }
         SelectObject(hdc, op_apple); SelectObject(hdc, old_apple); DeleteObject(apple);
     }
-    SelectObject(hdc, old); SelectObject(hdc, old_ink); DeleteObject(ink);
+    if (old) SelectObject(hdc, old);
+    SelectObject(hdc, old_ink); DeleteObject(ink);
 }
 
 static void DrawRockCone(HDC hdc, int bx, int by, int w, int h);
@@ -1299,8 +1325,8 @@ void DrawCanopyShadows(HDC hdc) {
             shade = CreateSolidBrush(snow_cover > FX(0.5) || current_biome == BIOME_TUNDRA ? RGB(40, 60, 110) : RGB(16, 28, 22)); old_br = SelectObject(layer, shade); old_pen = SelectObject(layer, GetStockObject(NULL_PEN));
         }
         // Each tree's outline as (height above the trunk's foot, half-width) pairs, matching how it is drawn.
-        static const signed char pine[] = { 0,3, 7,3, 8,20, 14,12, 16,16, 22,8, 24,12, 40,0 };
-        static const signed char pine_big[] = { 0,3, 7,3, 8,20, 14,12, 16,16, 22,8, 24,12, 30,16, 37,10, 40,12, 47,6, 50,8, 66,0 };
+        static const signed char pine[] = { 0,3, 6,3, 7,20, 16,14, 18,17, 28,10, 30,13, 48,0 }; // the pine sprite's outline at PINE_SCALE
+        static const signed char pine_big[] = { 0,4, 9,4, 10,30, 24,21, 27,25, 42,15, 45,19, 73,0 }; // and at PINE_GIANT_SCALE
         static const signed char leafy[] = { 0,3, 14,3, 17,14, 24,20, 32,18, 40,12, 46,6, 48,0 };
         static const signed char leafy_big[] = { 0,3, 14,3, 17,14, 24,20, 32,18, 40,12, 44,22, 56,26, 66,22, 74,15, 80,8, 82,0 };
         static const signed char bare[] = { 0,2, 14,2, 22,7, 30,9, 36,5, 41,0 };
