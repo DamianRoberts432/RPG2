@@ -417,14 +417,10 @@ static void DrawStumpBlock(HDC hdc, int x, int foot_y, int hw, int h) {
 #define PINE_SCALE FX(0.86)     // a grown pine stands about 48 px tall
 #define PINE_GIANT_SCALE FX(1.3)
 static void DrawPineSprite(HDC hdc, int root_x, int sway_x, int foot_y, int tile_seed) {
-    static HDC atlas; static uint32_t *apx; static int atlas_look = -1, atlas_w, row_h, col_x[PINE_SPRITE_N], trunk_w[PINE_SPRITE_N];
+    static HDC atlas; static uint32_t *apx; static int atlas_look = -1, atlas_w, row_h, col_x[PINE_SPRITE_N];
     int look = look_natural && pal_world;
     if (!atlas) {
-        for (int k = 0; k < PINE_SPRITE_N; k++) {
-            const PineSprite *sp = &pine_sprites[k];
-            col_x[k] = atlas_w; atlas_w += sp->w; if (sp->h > row_h) row_h = sp->h;
-            for (int x = 0, n = (sp->h - 1) * sp->w; x < sp->w; x++, n++) trunk_w[k] += (sp->px[n >> 1] >> (n & 1 ? 0 : 4) & 15) == 15; // the drawn trunk's width at its foot
-        }
+        for (int k = 0; k < PINE_SPRITE_N; k++) { col_x[k] = atlas_w; atlas_w += pine_sprites[k].w; if (pine_sprites[k].h > row_h) row_h = pine_sprites[k].h; }
         BITMAPINFO bi = { { sizeof(BITMAPINFOHEADER), atlas_w, -2 * row_h, 1, 32, BI_RGB, 0, 0, 0, 0, 0 } };
         HBITMAP bm = CreateDIBSection(hdc, &bi, DIB_RGB_COLORS, (void **)&apx, NULL, 0);
         if (!bm || !apx) { if (bm) DeleteObject(bm); return; }
@@ -443,7 +439,6 @@ static void DrawPineSprite(HDC hdc, int root_x, int sway_x, int foot_y, int tile
                 r += (236 - r) * w / 100; g += (241 - g) * w / 100; b += (248 - b) * w / 100;
                 lut[i] = 0xFF000000u | (uint32_t)r << 16 | (uint32_t)g << 8 | (uint32_t)b;
             }
-            lut[15] = 0; // the drawing's trunk gives way to a squared polygon stump
             for (int y = 0; y < sp->h; y++) for (int x = 0; x < sp->w; x++) {
                 int n = y * sp->w + x, v = sp->px[n >> 1] >> (n & 1 ? 0 : 4) & 15;
                 apx[(snow * row_h + y) * atlas_w + col_x[k] + x] = lut[v];
@@ -459,7 +454,7 @@ static void DrawPineSprite(HDC hdc, int root_x, int sway_x, int foot_y, int tile
     int lacy = depth > FX(0.3) && depth < FxI(5) && across > -FX(2.5) && across < FX(2.5); // hero just behind: see-through needles
     int row = snow_cover > FX(0.25) ? row_h : 0;
     BLENDFUNCTION bf = { AC_SRC_OVER, 0, (BYTE)(lacy ? 130 : 255), AC_SRC_ALPHA };
-    int hw = (FxTrunc(trunk_w[k] * scale) + 3) / 2; if (hw < 3) hw = 3;
+    int hw = (FxTrunc(sp->trunk_w * scale) + 3) / 2; if (hw < 3) hw = 3;
     DrawStumpBlock(hdc, root_x, foot_y, hw, th + 1); // the lowest needles cover its top
     AlphaBlend(hdc, sway_x - ox, foot_y - dh, dw, dh - th, atlas, col_x[k], row, sp->w, sp->h - PINE_TRUNK_ROWS, bf);
     AlphaBlend(hdc, root_x - ox, foot_y - th, dw, th, atlas, col_x[k], row + sp->h - PINE_TRUNK_ROWS, sp->w, PINE_TRUNK_ROWS, bf);

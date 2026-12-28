@@ -111,13 +111,15 @@ def quantise(spr):
     q = flat.quantize(14, method=Image.MEDIANCUT)  # 14 greens, the last entry is the trunk's brown
     pal = q.getpalette()[:42]; idx = list(q.get_flattened_data() if hasattr(q, 'get_flattened_data') else q.getdata())
     out, k = [], 0
+    def needles(x, y): return 0 <= x < W and 0 <= y < H and px[x, y][3] and not trunk(x, y)
     for y in range(H):
         for x in range(W8):
-            if x < W and px[x, y][3] and trunk(x, y): out.append(15)
-            elif x < W and px[x, y][3]: out.append(idx[k] + 1); k += 1
-            else: out.append(0)
-    cols = [tuple(pal[i * 3:i * 3 + 3]) for i in range(14)] + [(104, 64, 42)]
-    return W8, H, out, cols
+            if not needles(x, y): out.append(0); continue  # the trunk is drawn in game as a polygon stump
+            edge = not all(needles(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            out.append(15 if edge else idx[k] + 1); k += 1  # the faintest near-black outline round the silhouette
+    cols = [tuple(pal[i * 3:i * 3 + 3]) for i in range(14)] + [(26, 32, 22)]
+    trunk_w = sum(1 for x in range(W) if px[x, H - 1][3] and trunk(x, H - 1))
+    return W8, H, out, cols, trunk_w
 
 def anchor(spr):
     px = spr.load(); W, H = spr.size
@@ -139,20 +141,20 @@ def main():
              '// palettes are Saturn RGB555 (0x8000 | b<<10 | g<<5 | r), one 16-colour CLUT per sprite.',
              '#include "pine_sprites.h"', '']
     total = 0
-    for i, (ox, w, h, idx, cols) in enumerate(sprites):
+    for i, (ox, w, h, idx, cols, tw) in enumerate(sprites):
         data = [idx[j] << 4 | idx[j + 1] for j in range(0, len(idx), 2)]; total += len(data) + 32
         lines.append('static const uint16_t pine%d_pal[16] = { 0x0000, %s };' % (i, ', '.join('0x%04X' % rgb555(c) for c in cols)))
         lines.append('static const uint8_t pine%d_px[%d] = {' % (i, len(data)))
         for j in range(0, len(data), 24): lines.append('    ' + ', '.join('0x%02X' % v for v in data[j:j + 24]) + ',')
         lines.append('};')
     lines.append('const PineSprite pine_sprites[PINE_SPRITE_N] = {')
-    for i, (ox, w, h, idx, cols) in enumerate(sprites): lines.append('    { %d, %d, %d, 0, pine%d_pal, pine%d_px },' % (w, h, ox, i, i))
+    for i, (ox, w, h, idx, cols, tw) in enumerate(sprites): lines.append('    { %d, %d, %d, %d, pine%d_pal, pine%d_px },' % (w, h, ox, tw, i, i))
     lines.append('};'); lines.append('// %d sprites, %d bytes of sprite data and palettes' % (len(sprites), total))
     open('pine_sprites.c', 'w', newline='\n').write('\n'.join(lines) + '\n')
     print(len(boxes), 'trees,', total, 'bytes')
     if len(sys.argv) > 1:  # a preview sheet at 4x on drab grass
         sheet = Image.new('RGB', (len(sprites) * 34 * 4, (SPRITE_H + 4) * 4), (92, 110, 62))
-        for i, (ox, w, h, idx, cols) in enumerate(sprites):
+        for i, (ox, w, h, idx, cols, tw) in enumerate(sprites):
             im = Image.new('RGBA', (w, h), (0, 0, 0, 0)); p = im.load()
             for j, v in enumerate(idx):
                 if v: p[j % w, j // w] = cols[v - 1] + (255,)
