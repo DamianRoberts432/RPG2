@@ -386,7 +386,7 @@ static void SpawnEnemyInFreeSlot(void) {
 
 void SpawnScreenEnemies(void) {
     lock_on_enemy = -1;
-    for (int i = 0; i < MAX_ENEMIES; i++) enemies[i].hearts = FxI(0);
+    for (int i = 0; i < MAX_ENEMIES; i++) { enemies[i].hearts = FxI(0); enemies[i].slow = enemies[i].charm = 0; enemies[i].ally = 0; }
     SelectEnemy(0);
     int cap = EnemyCap();
     int n = cap / 2 + rand() % (cap / 2 + 1); // day 2-4, night 3-6
