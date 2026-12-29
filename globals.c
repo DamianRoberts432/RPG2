@@ -12,7 +12,7 @@ ClassType selected_class = CLASS_NECROMANCER;
 fx player_height_m = FX(1.82);
 
 const char* race_names[] = { "Elf", "Human", "Dwarf", "Halfling", "Gnome" };
-const char* class_names[] = { "Necromancer", "Wizard", "Knight", "Warrior", "Rogue" };
+const char* class_names[] = { "Necromancer", "Wizard", "Knight", "Warrior", "Rogue", "Mage", "Enchanter", "Healer", "Ninja", "Samurai", "Witch" };
 
 // Hero Inventory Structure
 // Every class starts geared with the Axe equipped; the Iron Sword remains in the

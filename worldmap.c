@@ -266,7 +266,7 @@ int LoadWorldMapState(void) {
         }
         if (selected_inv_index >= player_item_count) selected_inv_index = 0;
         if (pack[2] >= 0 && pack[2] < 5) selected_race = (RaceType)pack[2];
-        if (pack[3] >= 0 && pack[3] < 5) selected_class = (ClassType)pack[3];
+        if (pack[3] >= 0 && pack[3] < CLASS_COUNT) selected_class = (ClassType)pack[3];
         name[sizeof(name) - 1] = 0;
         if (name[0]) strcpy(player_name, name);
         RecalculateCarriedWeight();

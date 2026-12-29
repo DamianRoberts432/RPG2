@@ -224,7 +224,7 @@ void HandleEnemyDamage(fx dmg) {
     if (crit) dmg *= 2;
     enemy_hearts -= dmg;
     // Class abilities splash their own colour: green venom, blue arcane, gold counter...
-    if (!hit_splash_color && selected_class == CLASS_ROGUE && is_sneaking) hit_splash_color = RGB(90, 200, 60);
+    if (!hit_splash_color && ClassFamily(selected_class) == CF_SKULK && is_sneaking) hit_splash_color = RGB(90, 200, 60);
     if (hit_splash_color) { SpawnTintedBurst(enemy_x, enemy_y, enemy_x - player_x, enemy_y - player_y, hit_splash_color); hit_splash_color = 0; }
     if (active_monster == MONSTER_YETI) enemies[current_enemy].angry = 1;
     fx k_dx = enemy_x - player_x; fx k_dy = enemy_y - player_y; fx k_dist = FxLen(k_dx, k_dy);
@@ -608,7 +608,7 @@ static int AbilityStage(void) { return player_level >= 5 ? 3 : player_level >= 3
 // Level-1 heroes wait longest; each point in the class's own stat (MAG for
 // casters, STR for fighters, DEX for rogues) shortens it, down to 40%.
 static DWORD ClassCooldown(DWORD base) {
-    int s = selected_class == CLASS_ROGUE ? stat_dexterity : (selected_class == CLASS_KNIGHT || selected_class == CLASS_WARRIOR) ? stat_strength : stat_magick;
+    int fam = ClassFamily(selected_class), s = fam == CF_SKULK ? stat_dexterity : fam == CF_FIGHTER ? stat_strength : stat_magick;
     DWORD ms = base * 100 / (100 + 10 * (DWORD)(s > 0 ? s : 0));
     return ms < base * 2 / 5 ? base * 2 / 5 : ms;
 }
@@ -631,7 +631,7 @@ void FireClassAbility(void) {
         return;
     }
 
-    if (selected_class == CLASS_NECROMANCER || selected_class == CLASS_WIZARD) {
+    if (ClassFamily(selected_class) == CF_CASTER) { // the new casters share the bolt for now
         if (selected_class == CLASS_NECROMANCER) {
             if (summoned_zombie.active) { strcpy(arpg_action_log, "NECROMANCY: Your summoned dead still fight."); return; }
             summoned_zombie.x = player_x; summoned_zombie.y = player_y;
@@ -688,7 +688,7 @@ void FireClassAbility(void) {
         ability_visual_frame = SPELL_FLASH_FRAMES;
         player_mp -= CLASS_ABILITY_MP_COST; y_ability_cooldown_until = now + ClassCooldown(SPELL_COOLDOWN_MS);
         strcpy(arpg_action_log, "ARCANE: Magic bolt unleashed!");
-    } else if (selected_class == CLASS_KNIGHT || selected_class == CLASS_WARRIOR) {
+    } else if (ClassFamily(selected_class) == CF_FIGHTER) {
         fx ndx = FxI(0), ndy = FxI(0);
         if (player_facing == FACE_UP) ndy = FxI(1);
         else if (player_facing == FACE_DOWN) ndy = -FxI(1);
@@ -716,7 +716,7 @@ void FireClassAbility(void) {
         } else {
             strcpy(arpg_action_log, "DEFENSIVE BACKSTEP: Repositioned, enemies briefly wary!");
         }
-    } else { // Rogue
+    } else { // Rogue, Ninja
         is_sneaking = 1;
         int sneak_ms = SNEAK_SUPPRESS_MS + 2000 * (stage - 1); // 4 / 6 / 8 seconds
         monster_pursuit_suppressed_until = now + sneak_ms;

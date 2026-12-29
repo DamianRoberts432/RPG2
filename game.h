@@ -86,7 +86,14 @@ extern const char *biome_names[];
 typedef enum { WEATHER_CLEAR, WEATHER_RAIN, WEATHER_SNOW, WEATHER_CLOUDY } WeatherType;
 
 typedef enum { RACE_ELF, RACE_HUMAN, RACE_DWARF, RACE_HALFLING, RACE_GNOME } RaceType;
-typedef enum { CLASS_NECROMANCER, CLASS_WIZARD, CLASS_KNIGHT, CLASS_WARRIOR, CLASS_ROGUE } ClassType;
+// New classes are appended so old saves keep theirs.
+typedef enum { CLASS_NECROMANCER, CLASS_WIZARD, CLASS_KNIGHT, CLASS_WARRIOR, CLASS_ROGUE,
+               CLASS_MAGE, CLASS_ENCHANTER, CLASS_HEALER, CLASS_NINJA, CLASS_SAMURAI, CLASS_WITCH, CLASS_COUNT } ClassType;
+// Which family a class's Y skill and cooldown stat come from: casters (MAG),
+// fighters (STR) or skulkers (DEX).
+enum { CF_CASTER, CF_FIGHTER, CF_SKULK };
+int ClassFamily(ClassType c);
+COLORREF ClassSpellColour(void);
 
 typedef struct { fx x, y, z; fx vx, vy, vz; int active; fx damage; int origin_tx, origin_ty; int life; } ArrowProjectile;
 typedef struct { fx x, y, z; fx timer; int active; int color_profile; } ButterflyParticle;

@@ -9,6 +9,24 @@ int IsNameValid(void) {
     return 0;
 }
 
+int ClassFamily(ClassType c) {
+    if (c == CLASS_KNIGHT || c == CLASS_WARRIOR || c == CLASS_SAMURAI) return CF_FIGHTER;
+    if (c == CLASS_ROGUE || c == CLASS_NINJA) return CF_SKULK;
+    return CF_CASTER;
+}
+
+// The colour of the hero's bolt and its splash.
+COLORREF ClassSpellColour(void) {
+    switch (selected_class) {
+    case CLASS_WIZARD: return RGB(80, 150, 255);
+    case CLASS_MAGE: return RGB(255, 130, 40);
+    case CLASS_ENCHANTER: return RGB(225, 120, 215);
+    case CLASS_HEALER: return RGB(245, 225, 130);
+    case CLASS_WITCH: return RGB(130, 210, 80);
+    default: return RGB(170, 80, 230);
+    }
+}
+
 int *StatByIndex(int i) {
     int *stats[STAT_COUNT] = { &stat_strength, &stat_dexterity, &stat_stamina, &stat_magick, &stat_luck, &stat_intelligence, &stat_charisma };
     return stats[i];
@@ -44,7 +62,7 @@ COLORREF HeroHairColor(void) {
 
 // Start-screen fields 1..8: class, race, body, beard, eyes, hair, clothes colour, trim colour.
 void CycleCreationField(int field, int dir) {
-    if (field == 1) selected_class = (ClassType)((selected_class + dir + 5) % 5);
+    if (field == 1) selected_class = (ClassType)((selected_class + dir + CLASS_COUNT) % CLASS_COUNT);
     else if (field == 2) {
         selected_race = (RaceType)((selected_race + dir + 5) % 5);
         if (selected_race == RACE_DWARF && hero_beard == 0) hero_beard = 2;
@@ -77,12 +95,18 @@ int RaceClassSynergyStat(void) {
 }
 
 void ApplyClassAndRaceStats(void) {
-    static const int class_stats[5][7] = {
+    static const int class_stats[CLASS_COUNT][7] = {
         { 1, 1, 1, 3, 2, 1, 2 }, /* Necromancer */
         { 1, 1, 2, 3, 2, 1, 2 }, /* Wizard */
         { 3, 2, 2, 0, 2, 2, 1 }, /* Knight */
         { 3, 2, 2, 0, 1, 1, 1 }, /* Warrior */
-        { 2, 3, 2, 0, 2, 2, 1 }  /* Rogue */
+        { 2, 3, 2, 0, 2, 2, 1 }, /* Rogue */
+        { 1, 1, 2, 3, 2, 1, 1 }, /* Mage */
+        { 1, 1, 1, 2, 2, 3, 1 }, /* Enchanter */
+        { 1, 1, 2, 2, 3, 2, 1 }, /* Healer */
+        { 2, 3, 1, 0, 2, 1, 2 }, /* Ninja */
+        { 3, 2, 2, 0, 2, 1, 1 }, /* Samurai */
+        { 1, 1, 1, 3, 2, 1, 2 }  /* Witch */
     };
     const int *stats = class_stats[selected_class];
     stat_strength = stats[0]; stat_dexterity = stats[1]; stat_stamina = stats[2];
