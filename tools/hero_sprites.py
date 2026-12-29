@@ -229,7 +229,7 @@ def figure(cls, sex, frame):
     f.xf = []
     hips = 4.3 if sex else 3.9
     f.box(0, 6.0, 0, hips, 2.5, 12.8, 3.1 if sex else 3.5, 2.2, mat="cloth")
-    f.box(0, 6.6, 0, hips + 0.1, 2.6, 7.5, mat="leather")
+    f.box(0, 6.6, 0, hips + 0.1, 2.6, 7.5, mat="trim" if cls in ("rogue", "samurai") else "leather")  # an obi / sash takes the trim
     bare = cls == "warrior"
     for s in (-1, 1):  # arms swing against the legs
         f.xf = [("x", -s * sw * 0.7, (0, 12.2, 0))]

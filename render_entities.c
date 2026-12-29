@@ -61,7 +61,7 @@ static int DrawClassSprite(HDC hdc, int sx, int sy, fx scale, int dir, int movin
     }
     int cls = (int)selected_class % HERO_SPR_CLASSES, sex = hero_sex ? 1 : 0;
     COLORREF skin = selected_race == RACE_DWARF ? RGB(225, 180, 145) : RGB(235, 200, 165);
-    if (trim == CLOTH_UNKNOWN) trim = (COLORREF)hero_class_colours[cls][2];
+    if (trim == CLOTH_UNKNOWN) trim = hat; // no trim: edges take the hat / hood colour
     uint32_t key[8] = { 1u + (uint32_t)(cls | sex << 4 | look_natural << 5 | pal_world << 6), cloth, hat, trim, HeroHairColor(), HeroEyeColor(), skin, 0 };
     if (memcmp(key, had, sizeof key)) {
         COLORREF hair = HeroHairColor(), c[16] = { 0, RGB(24, 20, 22), ShadePct(skin, 82), skin, ShadePct(hair, 70), hair,
@@ -89,6 +89,32 @@ static int DrawClassSprite(HDC hdc, int sx, int sy, fx scale, int dir, int movin
     BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
     AlphaBlend(hdc, x, y, dw, dh, atlas, (dir * HERO_SPR_STEPS + st) * HERO_SPR_W, 0, HERO_SPR_W, HERO_SPR_H, bf);
     return 1;
+}
+// Worn cloaks and brimmed hats go over the sprite as flat panels, like the drawn hero's.
+static void DrawSpriteWorn(HDC hdc, int sx, int sy, fx scale, int back, const char *cloak, const char *head_wear, COLORREF hat) {
+#define WS(v) (FxTrunc((v) * scale))
+    if (cloak) {
+        COLORREF cc = ClothingColor(cloak);
+        HBRUSH cb = CreateSolidBrush(cc); HPEN cp = CreatePen(PS_SOLID, 1, RGB(GetRValue(cc) * 3 / 4, GetGValue(cc) * 3 / 4, GetBValue(cc) * 3 / 4));
+        HGDIOBJ ob = SelectObject(hdc, cb), op = SelectObject(hdc, cp);
+        if (back) { POINT bk[] = { {sx - WS(5), sy + WS(7)}, {sx + WS(5), sy + WS(7)}, {sx + WS(7), sy + WS(18)}, {sx - WS(7), sy + WS(18)} }; Polygon(hdc, bk, 4); }
+        else for (int side = -1; side <= 1; side += 2) { // open at the front
+            POINT panel[] = { {sx + side * WS(6), sy + WS(7)}, {sx + side * WS(4), sy + WS(8)}, {sx + side * WS(5), sy + WS(18)}, {sx + side * WS(8), sy + WS(19)} };
+            Polygon(hdc, panel, 4);
+        }
+        SelectObject(hdc, op); SelectObject(hdc, ob); DeleteObject(cb); DeleteObject(cp);
+    }
+    if (head_wear && (strcmp(head_wear, "Straw Hat") == 0 || strcmp(head_wear, "Feathered Hat") == 0)) {
+        HBRUSH hb = CreateSolidBrush(hat); HPEN hp = CreatePen(PS_SOLID, 1, RGB(GetRValue(hat) * 11 / 20, GetGValue(hat) * 11 / 20, GetBValue(hat) * 11 / 20));
+        HGDIOBJ ob = SelectObject(hdc, hb), op = SelectObject(hdc, hp);
+        POINT brim[] = { {sx - WS(13), sy - WS(1)}, {sx, sy - WS(5)}, {sx + WS(13), sy - WS(1)}, {sx, sy + WS(3)} };
+        Polygon(hdc, brim, 4);
+        POINT crown[] = { {sx - WS(6), sy - WS(2)}, {sx - WS(5), sy - WS(8)}, {sx + WS(5), sy - WS(8)}, {sx + WS(6), sy - WS(2)} };
+        Polygon(hdc, crown, 4);
+        if (head_wear[0] == 'F') PenLine(hdc, 2, RGB(200, 40, 40), sx + WS(3), sy - WS(6), sx + WS(10), sy - WS(16));
+        SelectObject(hdc, op); SelectObject(hdc, ob); DeleteObject(hb); DeleteObject(hp);
+    }
+#undef WS
 }
 // Beards and elf ears go over the sprite, so they need no frames of their own.
 static void DrawSpriteHeadExtras(HDC hdc, int sx, int sy, fx scale, int side, int profile, int back) {
@@ -162,6 +188,7 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
     if (head_wear) hat_color = ClothingColor(head_wear);
     if (!spr && DrawClassSprite(hdc, sx, sy, scale, dir, is_running && override_scale == FxI(1), body_color, hat_color, trim)) {
         spr = 1; DrawSpriteHeadExtras(hdc, sx, sy, scale, side, profile, back);
+        DrawSpriteWorn(hdc, sx, sy, scale, back, cloak, head_wear, hat_color);
     }
 
     if (!spr) {
