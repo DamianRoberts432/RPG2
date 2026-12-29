@@ -15,6 +15,10 @@ void DrawSubterraneanGeology(HDC hdc, int sx, int sy, int tile_seed);
 void DrawGroundSceneryDecals(HDC hdc, int sx, int sy, int type, int seed);
 int GrassTuftHere(int c, int r);
 void DrawGrassTuft(HDC hdc, int sx, int sy, int seed);
+void DrawGroundFoliage(HDC hdc, int sx, int sy, int c, int r);
+#define TALL_GRASS_PATCH FX(0.62)
+int TallGrassHere(int c, int r);
+void DrawTallGrass(HDC hdc, int sx, int sy, int seed, int part);
 void DrawEnvironmentalCritters(HDC hdc);
 void DrawSolitaireSunMoonBeam(HDC hdc);
 void DrawNightEyes(HDC hdc);

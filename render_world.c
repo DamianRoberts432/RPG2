@@ -1,5 +1,6 @@
 #include "game.h"
 #include "pine_sprites.h"
+#include "foliage_sprites.h"
 #include "worldlife.h"
 #include "procmath.h"
 
@@ -657,6 +658,136 @@ void DrawGrassTuft(HDC hdc, int sx, int sy, int seed) {
     MoveToEx(hdc, sx - 2, sy + 9, NULL); LineTo(hdc, sx - 3 + lean, sy + 3 - tall);
     if (mask & 0x04) { MoveToEx(hdc, sx + 1, sy + 9, NULL); LineTo(hdc, sx + 3 + lean, sy + 4 - tall); }
     SelectObject(hdc, old);
+}
+
+static int PlainGroundAt(int c, int r) { // open ground: no path, road, wall, rock or tree
+    if (in_cave || current_biome == BIOME_CAVE || current_biome == BIOME_CASTLE || inside_home >= 0) return 0;
+    return !FootpathAt(c, r) && !HighwayAt(c, r) && !TileBlocksPlayer(FxI(c) + FX(0.5), FxI(r) + FX(0.5));
+}
+static int LushBiome(void) {
+    int b = current_biome;
+    return b == BIOME_PRAIRIE || b == BIOME_GRASSLANDS || b == BIOME_FOREST || b == BIOME_SWAMP ||
+           b == BIOME_OASIS || b == BIOME_ISLAND || b == BIOME_MOUNTAIN;
+}
+
+// Ground foliage from foliage_sprites.c, after the user's ink sheet: fallen leaves,
+// wildflowers and grass sprigs scattered between the tufts. One 4bpp shape each and
+// four CLUTs per kind (seasons, blooms), so on a Saturn they are VDP1 sprites with a
+// colour-bank swap; the PC unpacks them once per look into a small atlas.
+static const COLORREF fol_pal[FOL_KINDS][4][5] = { // ink, fill, sunlit fill, flower eye, vein / stem
+    { { RGB(34, 48, 26), RGB(86, 120, 54), RGB(122, 156, 74), 0, RGB(58, 84, 40) },     // leaf: green
+      { RGB(52, 40, 20), RGB(176, 140, 52), RGB(214, 178, 78), 0, RGB(120, 88, 36) },   // gold
+      { RGB(50, 26, 18), RGB(158, 74, 40), RGB(196, 108, 58), 0, RGB(104, 50, 28) },    // rust
+      { RGB(42, 32, 22), RGB(118, 92, 62), RGB(150, 122, 84), 0, RGB(84, 64, 42) } },   // dry brown
+    { { RGB(62, 36, 44), RGB(196, 100, 118), RGB(226, 146, 156), RGB(232, 200, 86), RGB(70, 104, 50) },  // flower: pink
+      { RGB(66, 52, 22), RGB(214, 182, 70), RGB(238, 214, 112), RGB(170, 96, 40), RGB(70, 104, 50) },   // yellow
+      { RGB(58, 56, 52), RGB(216, 212, 198), RGB(240, 238, 228), RGB(226, 192, 74), RGB(70, 104, 50) }, // white
+      { RGB(48, 36, 62), RGB(146, 112, 184), RGB(180, 150, 214), RGB(232, 206, 96), RGB(70, 104, 50) } }, // lavender
+    { { RGB(36, 54, 28), RGB(110, 150, 66), RGB(150, 190, 92), 0, RGB(70, 100, 46) },   // sprig: meadow
+      { RGB(30, 44, 26), RGB(90, 126, 58), RGB(122, 156, 74), 0, RGB(60, 88, 42) },     // swamp
+      { RGB(48, 46, 24), RGB(150, 148, 70), RGB(186, 176, 90), 0, RGB(110, 108, 52) },  // fall
+      { RGB(56, 46, 26), RGB(184, 156, 82), RGB(212, 186, 108), 0, RGB(140, 112, 58) } } // dry
+};
+static void DrawFoliageSprite(HDC hdc, int x, int foot_y, int k, int variant) {
+    static HDC atlas; static uint32_t *apx; static int atlas_look = -1, atlas_w, row_h, col_x[FOLIAGE_SPRITE_N];
+    int look = look_natural && pal_world;
+    if (!atlas) {
+        for (int i = 0; i < FOLIAGE_SPRITE_N; i++) { col_x[i] = atlas_w; atlas_w += foliage_sprites[i].w; if (foliage_sprites[i].h > row_h) row_h = foliage_sprites[i].h; }
+        BITMAPINFO bi = { { sizeof(BITMAPINFOHEADER), atlas_w, -4 * row_h, 1, 32, BI_RGB, 0, 0, 0, 0, 0 } };
+        HBITMAP bm = CreateDIBSection(hdc, &bi, DIB_RGB_COLORS, (void **)&apx, NULL, 0);
+        if (!bm || !apx) { if (bm) DeleteObject(bm); return; }
+        atlas = CreateCompatibleDC(hdc); SelectObject(atlas, bm);
+    }
+    if (atlas_look != look) {
+        int tone = pal_tone; pal_tone = PT_NATURE;
+        for (int i = 0; i < FOLIAGE_SPRITE_N; i++) for (int v = 0; v < 4; v++) {
+            const FoliageSprite *sp = &foliage_sprites[i];
+            uint32_t lut[16] = { 0 };
+            for (int n = 1; n <= 5; n++) {
+                COLORREF c = PalColor(fol_pal[sp->kind][v][n - 1]);
+                lut[n] = 0xFF000000u | (uint32_t)GetRValue(c) << 16 | (uint32_t)GetGValue(c) << 8 | GetBValue(c);
+            }
+            for (int y = 0; y < sp->h; y++) for (int x = 0; x < sp->w; x++) {
+                int n = y * sp->stride + x;
+                apx[(v * row_h + y) * atlas_w + col_x[i] + x] = lut[sp->px[n >> 1] >> (n & 1 ? 0 : 4) & 15];
+            }
+        }
+        pal_tone = tone; atlas_look = look;
+    }
+    const FoliageSprite *sp = &foliage_sprites[k];
+    BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+    AlphaBlend(hdc, x - sp->w / 2, foot_y - sp->h, sp->w, sp->h, atlas, col_x[k], variant * row_h, sp->w, sp->h, bf);
+}
+
+// About a third of the open tiles get one small sprite: leaves under and near trees
+// (many more in fall), flowers in spring and summer meadows, a grass sprig otherwise.
+void DrawGroundFoliage(HDC hdc, int sx, int sy, int c, int r) {
+    if (snow_cover > FX(0.5) || !LushBiome()) return;
+    unsigned h = (unsigned)RainHash((r * MAP_SIZE + c) * 37 + 11);
+    if (h % 3u || !PlainGroundAt(c, r)) return;
+    int trees = 0;
+    for (int dr = -1; dr <= 1; dr++) for (int dc = -1; dc <= 1; dc++) {
+        int rr = r + dr, cc = c + dc;
+        trees += rr >= 0 && cc >= 0 && rr < MAP_SIZE && cc < MAP_SIZE && VISUAL_MAP[rr][cc] == 11;
+    }
+    int fall = current_season == SEASON_FALL, roll = (int)(h >> 13 & 15);
+    int meadow = ValueNoise2(FxI(c) / 4, FxI(r) / 4, 0x51F3u + (uint32_t)current_screen_index) > FX(0.2);
+    int kind = (trees && roll < (fall ? 13 : 6)) || (fall && current_biome == BIOME_FOREST && roll < 9) ? FOL_LEAF
+             : current_season <= SEASON_SUMMER && meadow && roll < 10 ? FOL_FLOWER : FOL_GRASS;
+    int first = kind == FOL_LEAF ? FOL_LEAF_FIRST : kind == FOL_FLOWER ? FOL_FLOWER_FIRST : FOL_GRASS_FIRST;
+    int count = kind == FOL_LEAF ? FOL_LEAF_N : kind == FOL_FLOWER ? FOL_FLOWER_N : FOL_GRASS_N;
+    int variant = 0;
+    if (kind == FOL_LEAF) variant = fall ? 1 + (int)(h >> 19 & 1) : current_season == SEASON_WINTER || (h >> 19) % 4u == 0 ? 3 : 0;
+    if (kind == FOL_FLOWER) variant = (int)((unsigned)RainHash((r / 3) * 97 + c / 3 + current_screen_index * 13) % 4u); // a patch blooms in one colour
+    if (kind == FOL_GRASS) variant = current_biome == BIOME_SWAMP ? 1 : fall ? 2 : 0;
+    int dy = (int)(h >> 4 & 7) - 3, span = 14 - 2 * abs(dy);
+    int x = sx + (int)((h >> 7) % (unsigned)(2 * span + 1)) - span, y = sy + 18 + dy;
+    DrawFoliageSprite(hdc, x, y, first + (int)((h >> 21) % (unsigned)count), variant);
+    if (kind == FOL_FLOWER && (h >> 26 & 1)) DrawFoliageSprite(hdc, x + 6, y + 3, first + (int)((h >> 27) % (unsigned)count), variant);
+}
+
+// Patches of tall grass the hero can stand in, on prairie, grassland, swamp and forest ground.
+int TallGrassHere(int c, int r) {
+    int b = current_biome;
+    if (snow_cover > FX(0.5) || !(b == BIOME_PRAIRIE || b == BIOME_GRASSLANDS || b == BIOME_SWAMP || b == BIOME_FOREST)) return 0;
+    if (ValueNoise2(FxI(c) / 3, FxI(r) / 3, 0x2B7Du + (uint32_t)current_screen_index) < TALL_GRASS_PATCH) return 0;
+    if ((unsigned)RainHash((r * MAP_SIZE + c) * 41 + 7) % 4u == 0) return 0; // ragged patch edges
+    return PlainGroundAt(c, r);
+}
+// 11-14 blades, each a thin outlined triangle (one VDP1 polygon), that sway with the wind,
+// bend away from the hero and part round him as he walks through. part: 0 every blade,
+// 1 the blades behind the hero's feet, 2 those in front (drawn after him, so he stands in it).
+void DrawTallGrass(HDC hdc, int sx, int sy, int seed, int part) {
+    COLORREF lo = RGB(112, 160, 66), hi = RGB(150, 206, 90); // the short tufts' greens
+    if (current_season == SEASON_FALL) { lo = RGB(146, 136, 64); hi = RGB(186, 172, 90); }
+    else if (current_biome == BIOME_SWAMP) { lo = RGB(78, 112, 52); hi = RGB(112, 146, 70); }
+    else if (current_season == SEASON_WINTER) { lo = RGB(150, 136, 92); hi = RGB(178, 164, 116); }
+    static HBRUSH blo, bhi; static HPEN ink; static COLORREF had_lo = 1, had_hi = 1; static int had_look = -1;
+    if (lo != had_lo || hi != had_hi || look_natural != had_look) {
+        if (blo) { DeleteObject(blo); DeleteObject(bhi); DeleteObject(ink); }
+        blo = CreateSolidBrush(lo); bhi = CreateSolidBrush(hi); ink = CreatePen(PS_SOLID, 1, RGB(GetRValue(lo) / 2, GetGValue(lo) / 2, GetBValue(lo) / 2)); // a faint darker edge, not black
+        had_lo = lo; had_hi = hi; had_look = look_natural;
+    }
+    int wind = FxTrunc(FxMul(FxSinTurn(FxTurn64((((int64_t)FxBits(world_tick) * FX(1.2)) >> 16) + sx * FX(0.08))), FX(2)));
+    int hx, hy; GetIsoCoords(player_x, player_y, &hx, &hy);
+    HGDIOBJ op = SelectObject(hdc, ink), ob = SelectObject(hdc, blo);
+    int n = 11 + (int)((unsigned)RainHash(seed * 13 + 5) % 4u);
+    for (int k = 0; k < n; k++) {
+        unsigned q = (unsigned)RainHash(seed * 31 + k * 7 + 1);
+        int dy = (int)(q >> 5 & 15) - 7, span = 16 - 2 * abs(dy);
+        int bx = sx + (int)(q % (unsigned)(2 * span + 1)) - span, by = sy + 16 + dy;
+        if ((part == 1 && by > hy) || (part == 2 && by <= hy)) continue;
+        int ht = 15 + (int)(q >> 9 & 11), tip = wind + (int)(q >> 12 & 7) - 3, dx = bx - hx;
+        if (abs(dx) < 13 && abs(by - hy) < 9) { // parted: pushed out sideways and pressed lower
+            int push = 13 - abs(dx);
+            tip += dx >= 0 ? push : -push;
+            ht -= push / 2 + (9 - abs(by - hy)) / 2;
+            if (ht < 6) ht = 6;
+        }
+        POINT bl[] = { { bx - 2, by }, { bx + tip, by - ht }, { bx + 2, by } };
+        SelectObject(hdc, k & 1 ? blo : bhi); Polygon(hdc, bl, 3);
+    }
+    SelectObject(hdc, ob); SelectObject(hdc, op);
 }
 
 void DrawGroundSceneryDecals(HDC hdc, int sx, int sy, int type, int seed) {
