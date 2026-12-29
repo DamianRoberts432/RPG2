@@ -800,7 +800,7 @@ void FireLearnedSkill(void) {
 
 // A raised shield stops the blow and strikes back; returns 1 when it did.
 int HeroBlocks(void) {
-    if ((int)(hero_block_until - GetTickCount()) <= 0) return 0;
+    if (!hero_block_until || (int)(hero_block_until - GetTickCount()) <= 0) return 0; // 0: no shield raised
     hero_block_until = 0; hit_splash_color = RGB(255, 210, 60); HandleEnemyDamage(block_counter);
     strcpy(arpg_action_log, "SHIELD: Blocked, and answered with a heavy strike!");
     return 1;
