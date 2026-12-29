@@ -770,6 +770,7 @@ void DrawTallGrass(HDC hdc, int sx, int sy, int seed, int part) {
     }
     int wind = FxTrunc(FxMul(FxSinTurn(FxTurn64((((int64_t)FxBits(world_tick) * FX(1.2)) >> 16) + sx * FX(0.08))), FX(2)));
     int hx, hy; GetIsoCoords(player_x, player_y, &hx, &hy);
+    hy += 18; // the hero's feet sit below his map point (DrawHeroAssetEx)
     HGDIOBJ op = SelectObject(hdc, ink), ob = SelectObject(hdc, blo);
     int n = 11 + (int)((unsigned)RainHash(seed * 13 + 5) % 4u);
     for (int k = 0; k < n; k++) {
