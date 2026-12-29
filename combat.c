@@ -386,7 +386,7 @@ static void SpawnEnemyInFreeSlot(void) {
 
 void SpawnScreenEnemies(void) {
     lock_on_enemy = -1;
-    for (int i = 0; i < MAX_ENEMIES; i++) enemies[i].hearts = FxI(0);
+    for (int i = 0; i < MAX_ENEMIES; i++) { enemies[i].hearts = FxI(0); enemies[i].slow = enemies[i].charm = 0; enemies[i].ally = 0; }
     SelectEnemy(0);
     int cap = EnemyCap();
     int n = cap / 2 + rand() % (cap / 2 + 1); // day 2-4, night 3-6
@@ -601,131 +601,219 @@ void UpdateThrownSpear(void) {
 // the button press so it fires once per press rather than every held frame.
 // See the FACING_CONE_DOT_THRESHOLD / *_COOLDOWN_MS / *_SUPPRESS_MS /
 // *_FLASH_FRAMES constants defined near the top of the file for tuning.
-// Every class ability grows in three stages: level 1, 3 and 5.
+// Every class skill grows in three stages: level 1, 3 and 5. The same skills can
+// be learned from the masters by anyone (FireLearnedSkill), at 2/3 strength.
 static int AbilityStage(void) { return player_level >= 5 ? 3 : player_level >= 3 ? 2 : 1; }
 #define ZOMBIE_EXTRA_MP FxI(10)
+int spell_class = CLASS_WIZARD, ability_fx_class = CLASS_WIZARD; // whose bolt is flying; whose flash is drawn
+DWORD skill2_cooldown_until = 0, hero_block_until = 0;
+static fx block_counter;
 
-// Level-1 heroes wait longest; each point in the class's own stat (MAG for
-// casters, STR for fighters, DEX for rogues) shortens it, down to 40%.
-static DWORD ClassCooldown(DWORD base) {
-    int fam = ClassFamily(selected_class), s = fam == CF_SKULK ? stat_dexterity : fam == CF_FIGHTER ? stat_strength : stat_magick;
+// Level-1 heroes wait longest; each point in the skill's own stat (MAG for
+// casters, STR for fighters, DEX for skulkers) shortens it, down to 40%.
+static DWORD ClassCooldown(ClassType cls, DWORD base) {
+    int fam = ClassFamily(cls), s = fam == CF_SKULK ? stat_dexterity : fam == CF_FIGHTER ? stat_strength : stat_magick;
     DWORD ms = base * 100 / (100 + 10 * (DWORD)(s > 0 ? s : 0));
     return ms < base * 2 / 5 ? base * 2 / 5 : ms;
 }
 
-void FireClassAbility(void) {
+// Hits every living foe within radius of (x, y) except slot skip, once each.
+static int HitFoesAround(fx x, fx y, fx radius, fx dmg, COLORREF splash, int poison, int skip) {
+    int hits = 0;
+    StoreEnemy();
+    for (int i = 0; i < MAX_ENEMIES; i++) {
+        if (i == skip || enemies[i].hearts <= FxI(0)) continue;
+        fx dx = enemies[i].x - x, dy = enemies[i].y - y;
+        if (FxMul(dx, dx) + FxMul(dy, dy) > FxMul(radius, radius)) continue;
+        SelectEnemy(i); hit_splash_color = splash; HandleEnemyDamage(dmg); StoreEnemy();
+        if (poison > enemies[i].poison) enemies[i].poison = poison;
+        hits++;
+    }
+    return hits;
+}
+
+// The foe a targeted skill lands on: the one faced (or nearest) within reach.
+static int SkillTarget(fx reach) {
+    if (SelectTargetEnemy() < 0 || enemy_hearts <= FxI(0) || DistanceToEnemy() > reach) return -1;
+    return current_enemy;
+}
+
+static void FacingStep(fx *dx, fx *dy) {
+    *dx = facing_x; *dy = facing_y;
+    if (*dx == FxI(0) && *dy == FxI(0)) *dy = FxI(1);
+}
+
+static void FireBolt(ClassType cls, fx pow, int stage, fx spd, fx dmg) {
+    player_spell.x = player_x; player_spell.y = player_y; player_spell.z = FxI(10);
+    fx track_dx = FxI(0), track_dy = FxI(0);
+    if (SelectTargetEnemy() >= 0 && enemy_hearts > FxI(0)) { track_dx = enemy_x - player_x; track_dy = enemy_y - player_y; }
+    else FacingStep(&track_dx, &track_dy);
+    fx distance = FxLen(track_dx, track_dy);
+    if (distance < FX(0.001)) { track_dx = FxI(1); distance = FxI(1); }
+    player_spell.vx = FxMul(FxDiv(track_dx, distance), spd);
+    player_spell.vy = FxMul(FxDiv(track_dy, distance), spd);
+    player_spell.vz = FxI(0);
+    player_spell.damage = FxMul(dmg, pow);
+    player_spell.active = 1; spell_class = cls;
+}
+
+static void RaiseDead(fx pow, DWORD now, DWORD *cd_until) {
+    if (summoned_zombie.active) { strcpy(arpg_action_log, "NECROMANCY: Your summoned dead still fight."); return; }
+    summoned_zombie.x = player_x; summoned_zombie.y = player_y;
+    if (player_facing == FACE_UP) summoned_zombie.y -= FxI(1);
+    else if (player_facing == FACE_DOWN) summoned_zombie.y += FxI(1);
+    else if (player_facing == FACE_LEFT) summoned_zombie.x -= FxI(1);
+    else summoned_zombie.x += FxI(1);
+    // Ghost (fast, weakest, fades soonest) from the start; Skeleton and
+    // Zombie (hardest hitting, poison, lingers longest, extra MP) only once
+    // the swamp keep's necromancer has taught them. Each cast raises the next known one.
+    static const fx summon_hp[3] = { FxI(4), FxI(5), FxI(2) };
+    static const int summon_linger[3] = { 1200, 900, 600 }; // frames
+    static const char *summon_msg[3] = { "NECROMANCY: A zombie claws its way from the earth! Its bite poisons.",
+                                         "NECROMANCY: A skeleton warrior rises to shield you!",
+                                         "NECROMANCY: A ghost drifts out of the veil!" };
+    int type = TutorSummonKnown(next_summon_type) ? next_summon_type : SUMMON_GHOST;
+    fx summon_mp = CLASS_ABILITY_MP_COST + (type == SUMMON_ZOMBIE ? ZOMBIE_EXTRA_MP : FxI(0));
+    if (player_mp < summon_mp) { sprintf(arpg_action_log, "ABILITY: Not enough magic (%d/%d MP).", FxTrunc(player_mp), FxTrunc(summon_mp)); return; }
+    next_summon_type = type;
+    do next_summon_type = (next_summon_type + 1) % 3; while (!TutorSummonKnown(next_summon_type));
+    summoned_zombie.type = type;
+    summoned_zombie.hp = FxMul(summon_hp[type], pow); summoned_zombie.timer = FxTrunc(summon_linger[type] * pow);
+    summoned_zombie.raise_frame = 0; summoned_zombie.attack_cooldown = 0;
+    summoned_zombie.active = 1;
+    if (type != SUMMON_GHOST) SpawnDirtClods(summoned_zombie.x, summoned_zombie.y + FX(0.3));
+    KarmaAdjust(0, 5, 0, 0);
+    ability_visual_frame = SPELL_FLASH_FRAMES;
+    player_mp -= summon_mp; *cd_until = now + ClassCooldown(CLASS_NECROMANCER, SUMMON_COOLDOWN_MS);
+    strcpy(arpg_action_log, summon_msg[type]);
+}
+
+// One skill: the class's own on Y (pow 1), or a learned one at 2/3 (pow FX(0.67)).
+static void FireSkill(ClassType cls, fx pow, DWORD *cd_until) {
     DWORD now = GetTickCount();
     int stage = AbilityStage();
-    // Signed-subtraction comparison (rather than `now < y_ability_cooldown_until`)
-    // stays correct across the ~49.7 day GetTickCount() wraparound boundary,
-    // matching the (GetTickCount() - last_x > threshold) pattern used elsewhere
-    // in this file for other input-debounce timers.
-    long cooldown_remaining_ms = (long)(y_ability_cooldown_until - now);
+    // Signed-subtraction comparison stays correct across the ~49.7 day GetTickCount() wrap.
+    long cooldown_remaining_ms = (long)(*cd_until - now);
     if (cooldown_remaining_ms > 0) {
         sprintf(arpg_action_log, "ABILITY: On cooldown (%d.%ds left)", (int)(cooldown_remaining_ms / 1000), (int)(cooldown_remaining_ms % 1000 / 100));
         return;
     }
-
     if (player_mp < CLASS_ABILITY_MP_COST) {
         sprintf(arpg_action_log, "ABILITY: Not enough magic (%d/%d MP).", FxTrunc(player_mp), FxTrunc(CLASS_ABILITY_MP_COST));
         return;
     }
-
-    if (ClassFamily(selected_class) == CF_CASTER) { // the new casters share the bolt for now
-        if (selected_class == CLASS_NECROMANCER) {
-            if (summoned_zombie.active) { strcpy(arpg_action_log, "NECROMANCY: Your summoned dead still fight."); return; }
-            summoned_zombie.x = player_x; summoned_zombie.y = player_y;
-            if (player_facing == FACE_UP) summoned_zombie.y -= FxI(1);
-            else if (player_facing == FACE_DOWN) summoned_zombie.y += FxI(1);
-            else if (player_facing == FACE_LEFT) summoned_zombie.x -= FxI(1);
-            else summoned_zombie.x += FxI(1);
-            // Ghost (fast, weakest, fades soonest) from the start; Skeleton and
-            // Zombie (hardest hitting, poison, lingers longest, extra MP) only once
-            // the swamp keep's necromancer has taught them. Each cast raises the next known one.
-            static const fx summon_hp[3] = { FxI(4), FxI(5), FxI(2) };
-            static const int summon_linger[3] = { 1200, 900, 600 }; // frames
-            static const char *summon_msg[3] = { "NECROMANCY: A zombie claws its way from the earth! Its bite poisons.",
-                                                 "NECROMANCY: A skeleton warrior rises to shield you!",
-                                                 "NECROMANCY: A ghost drifts out of the veil!" };
-            int type = TutorSummonKnown(next_summon_type) ? next_summon_type : SUMMON_GHOST;
-            fx summon_mp = CLASS_ABILITY_MP_COST + (type == SUMMON_ZOMBIE ? ZOMBIE_EXTRA_MP : FxI(0));
-            if (player_mp < summon_mp) { sprintf(arpg_action_log, "ABILITY: Not enough magic (%d/%d MP).", FxTrunc(player_mp), FxTrunc(summon_mp)); return; }
-            next_summon_type = type;
-            do next_summon_type = (next_summon_type + 1) % 3; while (!TutorSummonKnown(next_summon_type));
-            summoned_zombie.type = type;
-            summoned_zombie.hp = summon_hp[type]; summoned_zombie.timer = summon_linger[type];
-            summoned_zombie.raise_frame = 0; summoned_zombie.attack_cooldown = 0;
-            summoned_zombie.active = 1;
-            if (type != SUMMON_GHOST) SpawnDirtClods(summoned_zombie.x, summoned_zombie.y + FX(0.3));
-            KarmaAdjust(0, 5, 0, 0);
-            ability_visual_frame = SPELL_FLASH_FRAMES;
-            player_mp -= summon_mp; y_ability_cooldown_until = now + ClassCooldown(SUMMON_COOLDOWN_MS);
-            strcpy(arpg_action_log, summon_msg[type]);
-            return;
-        }
-        if (player_spell.active) {
-            strcpy(arpg_action_log, "ABILITY: Bolt still in flight!");
-            return;
-        }
-        player_spell.x = player_x; player_spell.y = player_y; player_spell.z = FxI(10);
-        fx track_dx = FxI(0), track_dy = FxI(0);
-        SelectTargetEnemy();
-        if (enemy_hearts > FxI(0)) {
-            track_dx = enemy_x - player_x; track_dy = enemy_y - player_y;
-        } else if (player_facing == FACE_UP) track_dy = -FxI(1);
-        else if (player_facing == FACE_DOWN) track_dy = FxI(1);
-        else if (player_facing == FACE_LEFT) track_dx = -FxI(1);
-        else track_dx = FxI(1);
-
-        fx distance = FxLen(track_dx, track_dy);
-        if (distance < FX(0.001)) { track_dx = FxI(1); distance = FxI(1); }
-        fx spd = FX(0.28) + FX(0.06) * stage;
-        player_spell.vx = FxMul(FxDiv(track_dx, distance), spd);
-        player_spell.vy = FxMul(FxDiv(track_dy, distance), spd);
-        player_spell.vz = FxI(0);
-        player_spell.damage = FxI(1) + FX(0.75) * stage;
-        player_spell.active = 1;
-        ability_visual_frame = SPELL_FLASH_FRAMES;
-        player_mp -= CLASS_ABILITY_MP_COST; y_ability_cooldown_until = now + ClassCooldown(SPELL_COOLDOWN_MS);
-        strcpy(arpg_action_log, "ARCANE: Magic bolt unleashed!");
-    } else if (ClassFamily(selected_class) == CF_FIGHTER) {
-        fx ndx = FxI(0), ndy = FxI(0);
-        if (player_facing == FACE_UP) ndy = FxI(1);
-        else if (player_facing == FACE_DOWN) ndy = -FxI(1);
-        else if (player_facing == FACE_LEFT) ndx = FxI(1);
-        else ndx = -FxI(1);
-
-        fx hop = FX(0.5) + FX(0.5) * stage;
-        fx tx = player_x + FxMul(ndx, hop), ty = player_y + FxMul(ndy, hop);
-        if (tx >= 0 && tx < FxI(MAP_SIZE) && ty >= 0 && ty < FxI(MAP_SIZE) &&
-            VISUAL_MAP[FxTrunc(ty)][FxTrunc(tx)] != 1 && VISUAL_MAP[FxTrunc(ty)][FxTrunc(tx)] != 12) {
-            player_x = tx; player_y = ty;
-        }
-
-        monster_pursuit_suppressed_until = now + BACKSTEP_SUPPRESS_MS;
-        ability_visual_frame = ABILITY_FLASH_FRAMES;
-        player_mp -= CLASS_ABILITY_MP_COST; y_ability_cooldown_until = now + ClassCooldown(BACKSTEP_COOLDOWN_MS);
-
-        SelectTargetEnemy();
-        fx m_dist = DistanceToEnemy();
-        if (enemy_hearts > FxI(0) && m_dist < FxI(2) && IsFacingEnemy()) {
-            sword_swipe_frame = 10;
-            hit_splash_color = RGB(255, 210, 60);
-            HandleEnemyDamage(FxI(1) + FxI(1) * stage);
-            strcpy(arpg_action_log, "DEFENSIVE BACKSTEP: Countered with a heavy strike!");
+    ability_fx_class = cls;
+    if (cls == CLASS_NECROMANCER) { RaiseDead(pow, now, cd_until); return; }
+    if (cls == CLASS_ENCHANTER || cls == CLASS_WITCH) { // charm or hex the foe you face
+        int t = SkillTarget(FxI(5));
+        if (t < 0) { strcpy(arpg_action_log, cls == CLASS_WITCH ? "HEX: No foe near enough to curse." : "CHARM: No foe near enough to charm."); return; }
+        int secs = FxTrunc(FxMul(FxI(3 + 2 * stage), pow)), boss = IS_BOSS_MONSTER(active_monster) || IS_MYTHIC_MONSTER(active_monster);
+        if (boss) secs = (secs + 1) / 2;
+        if (cls == CLASS_WITCH) {
+            enemies[t].slow = (int16_t)(secs * 30); if (enemies[t].poison < 2 + stage) enemies[t].poison = 2 + stage;
+            SpawnTintedBurst(enemy_x, enemy_y, FxI(0), -FxI(1), RGB(130, 210, 80));
+            sprintf(arpg_action_log, "HEX: The %s slows and sickens for %ds.", MonsterName(active_monster), secs);
         } else {
-            strcpy(arpg_action_log, "DEFENSIVE BACKSTEP: Repositioned, enemies briefly wary!");
+            enemies[t].charm = (int16_t)(secs * 30); enemies[t].ally = stage >= 2 && !boss;
+            SpawnTintedBurst(enemy_x, enemy_y, FxI(0), -FxI(1), RGB(225, 120, 215));
+            sprintf(arpg_action_log, enemies[t].ally ? "CHARM: The %s turns on its own kind for %ds!" : "CHARM: The %s forgets its quarrel with you for %ds.", MonsterName(active_monster), secs);
         }
-    } else { // Rogue, Ninja
-        is_sneaking = 1;
-        int sneak_ms = SNEAK_SUPPRESS_MS + 2000 * (stage - 1); // 4 / 6 / 8 seconds
-        monster_pursuit_suppressed_until = now + sneak_ms;
-        ability_visual_frame = ABILITY_FLASH_FRAMES;
-        player_mp -= CLASS_ABILITY_MP_COST;
-        DWORD cd = ClassCooldown(SNEAK_COOLDOWN_MS + 2000 * (stage - 1));
-        y_ability_cooldown_until = now + (cd > (DWORD)sneak_ms + 1000 ? cd : (DWORD)sneak_ms + 1000); // never before the sneak wears off
-        sprintf(arpg_action_log, "SNEAK: Breaking monster detection for %ds!", sneak_ms / 1000);
+        ability_visual_frame = SPELL_FLASH_FRAMES;
+        player_mp -= CLASS_ABILITY_MP_COST; *cd_until = now + ClassCooldown(cls, cls == CLASS_WITCH ? 6000 : 8000);
+        return;
     }
+    if (cls == CLASS_HEALER) { // mend wounds and cure illness; from level 5 your summon too
+        fx heal = FxMul(FxI(3 + 2 * stage), pow);
+        player_hp += heal; if (player_hp > max_player_hp) player_hp = max_player_hp;
+        int cured = (int)(hero_ill_until - now) > 0; hero_ill_until = 0;
+        if (stage >= 3 && summoned_zombie.active) summoned_zombie.hp += FxMul(FxI(2), pow);
+        ability_visual_frame = ABILITY_FLASH_FRAMES;
+        player_mp -= CLASS_ABILITY_MP_COST; *cd_until = now + ClassCooldown(cls, 9000);
+        sprintf(arpg_action_log, "HEAL: +%d HP%s%s", FxTrunc(heal), cured ? ", and the illness passes." : ".", stage >= 3 && summoned_zombie.active ? " Your summon is mended too." : "");
+        return;
+    }
+    if (cls == CLASS_WIZARD || cls == CLASS_MAGE) { // homing arcane bolt / bursting fireball
+        if (player_spell.active) { strcpy(arpg_action_log, "ABILITY: Bolt still in flight!"); return; }
+        FireBolt(cls, pow, stage, FX(0.28) + FX(0.06) * stage, cls == CLASS_MAGE ? FX(0.75) + FX(0.5) * stage : FxI(1) + FX(0.75) * stage);
+        ability_visual_frame = SPELL_FLASH_FRAMES;
+        player_mp -= CLASS_ABILITY_MP_COST; *cd_until = now + ClassCooldown(cls, cls == CLASS_MAGE ? 5000 : SPELL_COOLDOWN_MS);
+        strcpy(arpg_action_log, cls == CLASS_MAGE ? "FIRE: A fireball roars away!" : "ARCANE: Magic bolt unleashed!");
+        return;
+    }
+    if (cls == CLASS_KNIGHT) { // raise the shield: the next blow is stopped and answered
+        hero_block_until = now + 1500 + 500 * stage; block_counter = FxMul(FxI(1 + stage), pow);
+        ability_visual_frame = ABILITY_FLASH_FRAMES;
+        player_mp -= CLASS_ABILITY_MP_COST; *cd_until = now + ClassCooldown(cls, 4000);
+        strcpy(arpg_action_log, "SHIELD: Raised. The next blow will be met.");
+        return;
+    }
+    if (cls == CLASS_WARRIOR) { // whirlwind: every foe around you
+        int hits = HitFoesAround(player_x, player_y, FX(1.4) + FX(0.3) * stage, FxMul(FX(0.75) + FX(0.5) * stage, pow), RGB(255, 170, 60), 0, -1);
+        sword_swipe_frame = 10; ability_visual_frame = ABILITY_FLASH_FRAMES;
+        player_mp -= CLASS_ABILITY_MP_COST; *cd_until = now + ClassCooldown(cls, 5000);
+        sprintf(arpg_action_log, hits ? "WHIRLWIND: %d foe%s caught in the spin!" : "WHIRLWIND: You spin, but nothing is near.", hits, hits == 1 ? "" : "s");
+        return;
+    }
+    if (cls == CLASS_SAMURAI) { // dash-cut: run through a line of foes
+        fx dx, dy; FacingStep(&dx, &dy);
+        int steps = 8 + 2 * stage, hit_mask = 0, hits = 0; // quarter-tile steps, 2 to 3.5 tiles
+        fx dmg = FxMul(FX(1.5) + FX(0.75) * stage, pow);
+        for (int s = 0; s < steps; s++) {
+            fx nx = player_x + dx / 4, ny = player_y + dy / 4;
+            if (!PlayerCanStandAt(nx, ny)) break;
+            player_x = nx; player_y = ny;
+            StoreEnemy();
+            for (int i = 0; i < MAX_ENEMIES; i++) {
+                if ((hit_mask >> i & 1) || enemies[i].hearts <= FxI(0)) continue;
+                fx ex = enemies[i].x - player_x, ey = enemies[i].y - player_y;
+                if (FxMul(ex, ex) + FxMul(ey, ey) > FX(0.7 * 0.7)) continue;
+                hit_mask |= 1 << i; hits++;
+                SelectEnemy(i); hit_splash_color = RGB(240, 240, 255); HandleEnemyDamage(dmg); StoreEnemy();
+            }
+        }
+        sword_swipe_frame = 10; ability_visual_frame = ABILITY_FLASH_FRAMES;
+        player_mp -= CLASS_ABILITY_MP_COST; *cd_until = now + ClassCooldown(cls, 5000);
+        sprintf(arpg_action_log, hits ? "IAI: A single cut through %d foe%s!" : "IAI: You dash forward, blade drawn.", hits, hits == 1 ? "" : "s");
+        return;
+    }
+    // Rogue and Ninja vanish; the ninja throws a shuriken from the smoke.
+    is_sneaking = 1;
+    int sneak_ms = (cls == CLASS_NINJA ? 3000 : SNEAK_SUPPRESS_MS) + 2000 * (stage - 1);
+    sneak_ms = FxTrunc(FxMul(FxI(sneak_ms), pow));
+    monster_pursuit_suppressed_until = now + sneak_ms;
+    if (cls == CLASS_NINJA && !player_spell.active) FireBolt(cls, pow, stage, FX(0.4), FX(0.75) + FX(0.25) * stage);
+    ability_visual_frame = ABILITY_FLASH_FRAMES;
+    player_mp -= CLASS_ABILITY_MP_COST;
+    DWORD cd = ClassCooldown(cls, SNEAK_COOLDOWN_MS + 2000 * (stage - 1));
+    *cd_until = now + (cd > (DWORD)sneak_ms + 1000 ? cd : (DWORD)sneak_ms + 1000); // never before the sneak wears off
+    sprintf(arpg_action_log, cls == CLASS_NINJA ? "SMOKE: You vanish for %ds and a shuriken flies!" : "SNEAK: Breaking monster detection for %ds!", sneak_ms / 1000);
+}
+
+void FireClassAbility(void) { FireSkill(selected_class, FxI(1), &y_ability_cooldown_until); }
+
+// The second slot: the skill most recently learned from a master.
+void FireLearnedSkill(void) {
+    int c = TutorLearnedSkill();
+    if (c < 0) { strcpy(arpg_action_log, "SKILL: Complete a master's trial to learn a second skill."); return; }
+    FireSkill((ClassType)c, FX(0.67), &skill2_cooldown_until);
+}
+
+// A raised shield stops the blow and strikes back; returns 1 when it did.
+int HeroBlocks(void) {
+    if (!hero_block_until || (int)(hero_block_until - GetTickCount()) <= 0) return 0; // 0: no shield raised
+    hero_block_until = 0; hit_splash_color = RGB(255, 210, 60); HandleEnemyDamage(block_counter);
+    strcpy(arpg_action_log, "SHIELD: Blocked, and answered with a heavy strike!");
+    return 1;
+}
+
+// The bolt has struck the selected foe: a fireball bursts and sets them burning.
+void SpellImpact(void) {
+    int hit = current_enemy; fx x = enemy_x, y = enemy_y, dmg = player_spell.damage;
+    player_spell.active = 0; hit_splash_color = ClassSpellColour(spell_class); HandleEnemyDamage(dmg);
+    if (spell_class != CLASS_MAGE) return;
+    StoreEnemy();
+    if (enemies[hit].hearts > FxI(0) && enemies[hit].poison < 2) enemies[hit].poison = 2;
+    HitFoesAround(x, y, FX(1.3), dmg / 2, RGB(255, 130, 40), 2, hit);
 }
 
 // ---- The hero can be hurt (forgiving for now) ----
@@ -796,7 +884,7 @@ void HurtHero(fx dmg) {
 DWORD enemy_next_hit[MAX_ENEMIES], enemy_hit_at[MAX_ENEMIES];
 int enemy_combo[MAX_ENEMIES];
 void EnemyAttackHero(int e) {
-    if (e < 0 || e >= MAX_ENEMIES || inside_home >= 0 || town_menu != TM_NONE || is_character_creation) return;
+    if (e < 0 || e >= MAX_ENEMIES || inside_home >= 0 || town_menu != TM_NONE || is_character_creation || enemies[e].charm > 0) return;
     fx dx = player_x - enemy_x, dy = player_y - enemy_y, d2 = FxMul(dx, dx) + FxMul(dy, dy);
     DWORD now = GetTickCount();
     if (active_monster == MONSTER_DRACULA && GetMaterialCount("Garlic") == 0) { // vampires drain from a distance and heal
@@ -834,6 +922,7 @@ void EnemyAttackHero(int e) {
         else strcpy(arpg_action_log, "ZOMBIE: It lunges and grabs you, biting!");
     } else if (active_monster == MONSTER_BIGFOOT || active_monster == MONSTER_YETI) strcpy(arpg_action_log, "A huge arm swats you!");
     enemy_next_hit[e] = now + wait; enemy_hit_at[e] = now;
+    if (HeroBlocks()) return;
     HurtHero(dmg);
 }
 

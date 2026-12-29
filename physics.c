@@ -157,7 +157,7 @@ void UpdateGamePhysics(void) {
         player_spell.x += player_spell.vx;
         player_spell.y += player_spell.vy;
         if (EnemyAtPoint(player_spell.x, player_spell.y, FX(0.5)) >= 0) {
-            player_spell.active = 0; hit_splash_color = ClassSpellColour(); HandleEnemyDamage(player_spell.damage);
+            SpellImpact();
         } else if (player_spell.x < 0 || player_spell.x >= FxI(MAP_SIZE) || player_spell.y < 0 || player_spell.y >= FxI(MAP_SIZE)) {
             player_spell.active = 0;
         }
@@ -198,12 +198,29 @@ void UpdateGamePhysics(void) {
     StoreEnemy();
     for (int e = 0; e < MAX_ENEMIES; e++) {
     SelectEnemy(e);
-    if (enemy_hearts <= FxI(0)) { enemy_next_hit[e] = 0; enemy_combo[e] = 0; } // the next monster in this slot starts fresh
+    if (enemy_hearts <= FxI(0)) { enemy_next_hit[e] = 0; enemy_combo[e] = 0; enemies[e].slow = enemies[e].charm = 0; enemies[e].ally = 0; } // the next monster in this slot starts fresh
     if (enemy_hearts > FxI(0)) {
         if (enemies[e].poison > 0 && world_frame % 45 == 0) {
             enemies[e].poison--;
             enemy_hearts -= POISON_TICK_DAMAGE;
             if (enemy_hearts <= FxI(0)) { HandleEnemyDamage(FxI(0)); continue; }
+        }
+        if (enemies[e].slow > 0) enemies[e].slow--;
+        if (enemies[e].charm > 0) { // charmed: no quarrel with the hero; a loyal one strikes its kin
+            if (--enemies[e].charm == 0) enemies[e].ally = 0;
+            if (enemies[e].ally && world_frame % 30 == 0) {
+                StoreEnemy();
+                int t = -1; fx best = FX(1.6 * 1.6);
+                for (int i = 0; i < MAX_ENEMIES; i++) {
+                    if (i == e || enemies[i].hearts <= FxI(0) || enemies[i].charm > 0) continue;
+                    fx dx = enemies[i].x - enemies[e].x, dy = enemies[i].y - enemies[e].y, d = FxMul(dx, dx) + FxMul(dy, dy);
+                    if (d < best) { best = d; t = i; }
+                }
+                if (t >= 0) { SelectEnemy(t); hit_splash_color = RGB(225, 120, 215); HandleEnemyDamage(FX(0.5)); StoreEnemy(); }
+                SelectEnemy(e);
+            }
+            StoreEnemy();
+            continue;
         }
         EnemyAttackHero(e);
         int fleeing_from_fire = 0;
@@ -261,6 +278,7 @@ void UpdateGamePhysics(void) {
                 if (active_monster == MONSTER_YETI) speed = YETI_CHARGE_SPEED;
                 if (FxAbs(FxSin(day_night_cycle_accumulator)) < FX(0.35)) speed = FxMul(speed, FX(1.2));
                 if (VISUAL_MAP[FxTrunc(enemy_y)][FxTrunc(enemy_x)] == 12) speed /= 4;
+                if (enemies[e].slow > 0) speed /= 2; // hexed
                 fx nx = enemy_x + FxMul(FxDiv(s_dx, dist), speed), ny = enemy_y + FxMul(FxDiv(s_dy, dist), speed);
                 int fi = -1; // is the hero sheltering in a fire's light?
                 for (int i = 0; i < MAX_CAMPFIRES; i++)

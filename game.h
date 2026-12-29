@@ -93,7 +93,13 @@ typedef enum { CLASS_NECROMANCER, CLASS_WIZARD, CLASS_KNIGHT, CLASS_WARRIOR, CLA
 // fighters (STR) or skulkers (DEX).
 enum { CF_CASTER, CF_FIGHTER, CF_SKULK };
 int ClassFamily(ClassType c);
-COLORREF ClassSpellColour(void);
+COLORREF ClassSpellColour(int cls);
+void FireLearnedSkill(void);
+int HeroBlocks(void);
+void SpellImpact(void);
+int TutorLearnedSkill(void); // the class whose skill sits in the second slot, or -1
+extern int spell_class, ability_fx_class;
+extern DWORD skill2_cooldown_until;
 
 typedef struct { fx x, y, z; fx vx, vy, vz; int active; fx damage; int origin_tx, origin_ty; int life; } ArrowProjectile;
 typedef struct { fx x, y, z; fx timer; int active; int color_profile; } ButterflyParticle;
@@ -475,7 +481,8 @@ extern MonsterType active_monster;
 #define MAX_ENEMIES 6           // night cap
 #define MAX_ENEMIES_DAY 4
 #define ENEMY_SPAWN_INTERVAL_MS 20000
-typedef struct { fx x, y, hearts; MonsterType type; int direction; int angry; int poison; } EnemySlot;
+// slow / charm: frames left of a witch's hex or an enchanter's charm; ally: the charmed foe fights its kin.
+typedef struct { fx x, y, hearts; MonsterType type; int direction; int angry; int poison; int16_t slow, charm; uint8_t ally; } EnemySlot;
 extern EnemySlot enemies[MAX_ENEMIES];
 extern int current_enemy;
 void SelectEnemy(int i);
