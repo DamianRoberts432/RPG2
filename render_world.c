@@ -762,10 +762,11 @@ void DrawTallGrass(HDC hdc, int sx, int sy, int seed, int part) {
     if (current_season == SEASON_FALL) { lo = RGB(146, 136, 64); hi = RGB(186, 172, 90); }
     else if (current_biome == BIOME_SWAMP) { lo = RGB(78, 112, 52); hi = RGB(112, 146, 70); }
     else if (current_season == SEASON_WINTER) { lo = RGB(150, 136, 92); hi = RGB(178, 164, 116); }
-    static HBRUSH blo, bhi; static HPEN ink; static COLORREF had_lo = 1, had_hi = 1; static int had_look = -1;
+    static HBRUSH blo, bhi; static HPEN ink, plo, phi; static COLORREF had_lo = 1, had_hi = 1; static int had_look = -1;
     if (lo != had_lo || hi != had_hi || look_natural != had_look) {
-        if (blo) { DeleteObject(blo); DeleteObject(bhi); DeleteObject(ink); }
+        if (blo) { DeleteObject(blo); DeleteObject(bhi); DeleteObject(ink); DeleteObject(plo); DeleteObject(phi); }
         blo = CreateSolidBrush(lo); bhi = CreateSolidBrush(hi); ink = CreatePen(PS_SOLID, 1, RGB(GetRValue(lo) / 2, GetGValue(lo) / 2, GetBValue(lo) / 2)); // a faint darker edge, not black
+        plo = CreatePen(PS_SOLID, 1, lo); phi = CreatePen(PS_SOLID, 1, hi);
         had_lo = lo; had_hi = hi; had_look = look_natural;
     }
     int wind = FxTrunc(FxMul(FxSinTurn(FxTurn64((((int64_t)FxBits(world_tick) * FX(1.2)) >> 16) + sx * FX(0.08))), FX(2)));
@@ -778,15 +779,16 @@ void DrawTallGrass(HDC hdc, int sx, int sy, int seed, int part) {
         int dy = (int)(q >> 5 & 15) - 7, span = 16 - 2 * abs(dy);
         int bx = sx + (int)(q % (unsigned)(2 * span + 1)) - span, by = sy + 16 + dy;
         if ((part == 1 && by > hy) || (part == 2 && by <= hy)) continue;
-        int ht = 15 + (int)(q >> 9 & 11), tip = wind + (int)(q >> 12 & 7) - 3, dx = bx - hx;
+        int ht = 8 + (int)(q >> 9 & 7), tip = wind + (int)(q >> 12 & 7) - 3, dx = bx - hx;
         if (abs(dx) < 13 && abs(by - hy) < 9) { // parted: pushed out sideways and pressed lower
             int push = 13 - abs(dx);
-            tip += dx >= 0 ? push : -push;
-            ht -= push / 2 + (9 - abs(by - hy)) / 2;
-            if (ht < 6) ht = 6;
+            tip += dx >= 0 ? push / 2 : -push / 2;
+            ht -= push / 3 + (9 - abs(by - hy)) / 3;
+            if (ht < 4) ht = 4;
         }
-        POINT bl[] = { { bx - 2, by }, { bx + tip, by - ht }, { bx + 2, by } };
-        SelectObject(hdc, k & 1 ? blo : bhi); Polygon(hdc, bl, 3);
+        POINT bl[] = { { bx - 1, by }, { bx + tip / 2, by - ht }, { bx + 1, by } }; // slender: 2 px at the root
+        SelectObject(hdc, k & 1 ? blo : bhi); SelectObject(hdc, k % 4 == 1 ? ink : k & 1 ? plo : phi); // thin blades: only 1 in 4 keeps a dark edge
+        Polygon(hdc, bl, 3);
     }
     SelectObject(hdc, ob); SelectObject(hdc, op);
 }
