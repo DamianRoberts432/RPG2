@@ -46,7 +46,7 @@ void DrawHallOfRecords(HDC hdc, int x, int y) {
     for (int i = 0; i < 8 && i < hall_count; i++) {
         HallRecord *r = &hall[hall_count - 1 - i];
         snprintf(line, sizeof(line), "%-15s Lv %-3d %s %s  -  %s (day %d)", r->name, r->level,
-                 race_names[r->race % 5], class_names[r->cls % 5], r->cause, r->day + 1);
+                 race_names[r->race % 5], class_names[r->cls % CLASS_COUNT], r->cause, r->day + 1);
         SetTextColor(hdc, r->retired ? RGB(170, 210, 255) : RGB(230, 160, 150));
         TextOut(hdc, x, y + 28 + i * 24, line, (int)strlen(line));
     }

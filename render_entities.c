@@ -1,5 +1,6 @@
 #include "game.h"
 #include "worldlife.h"
+#include "hero_sprites.h"
 
 static void PenLine(HDC hdc, int w, COLORREF c, int x1, int y1, int x2, int y2);
 
@@ -43,6 +44,69 @@ static void LoadHeroSprites(void) {
         }
     }
 }
+// Built-in class sprites (hero_sprites.c, from tools/hero_sprites.py): little
+// flat-shaded 3D figures, 4bpp. Only the hero's own class and sex are live, unpacked
+// through a 16-colour CLUT into one small atlas of 8 facings x 3 steps (the east
+// side mirrored), like keeping just the hero's VDP1 patterns in VRAM. It is rebuilt
+// only when the class, sex, a colour or the look changes.
+static COLORREF ShadePct(COLORREF c, int pct) { return RGB(GetRValue(c) * pct / 100, GetGValue(c) * pct / 100, GetBValue(c) * pct / 100); }
+#define HERO_ATLAS_W (HERO_SPR_W * 8 * HERO_SPR_STEPS)
+static int DrawClassSprite(HDC hdc, int sx, int sy, fx scale, int dir, int moving, COLORREF cloth, COLORREF hat, COLORREF trim) {
+    static HDC atlas; static uint32_t *apx; static uint32_t had[8];
+    if (!atlas) {
+        BITMAPINFO bi = { { sizeof(BITMAPINFOHEADER), HERO_ATLAS_W, -HERO_SPR_H, 1, 32, BI_RGB, 0, 0, 0, 0, 0 } };
+        HBITMAP bm = CreateDIBSection(hdc, &bi, DIB_RGB_COLORS, (void **)&apx, NULL, 0);
+        if (!bm || !apx) { if (bm) DeleteObject(bm); apx = NULL; return 0; }
+        atlas = CreateCompatibleDC(hdc); SelectObject(atlas, bm);
+    }
+    int cls = (int)selected_class % HERO_SPR_CLASSES, sex = hero_sex ? 1 : 0;
+    COLORREF skin = selected_race == RACE_DWARF ? RGB(225, 180, 145) : RGB(235, 200, 165);
+    if (trim == CLOTH_UNKNOWN) trim = (COLORREF)hero_class_colours[cls][2];
+    uint32_t key[8] = { 1u + (uint32_t)(cls | sex << 4 | look_natural << 5 | pal_world << 6), cloth, hat, trim, HeroHairColor(), HeroEyeColor(), skin, 0 };
+    if (memcmp(key, had, sizeof key)) {
+        COLORREF hair = HeroHairColor(), c[16] = { 0, RGB(24, 20, 22), ShadePct(skin, 82), skin, ShadePct(hair, 70), hair,
+            ShadePct(cloth, 70), cloth, RGB(GetRValue(cloth) + (255 - GetRValue(cloth)) / 5, GetGValue(cloth) + (255 - GetGValue(cloth)) / 5, GetBValue(cloth) + (255 - GetBValue(cloth)) / 5),
+            ShadePct(hat, 72), hat, trim, RGB(104, 108, 120), RGB(176, 182, 192), RGB(104, 72, 46), HeroEyeColor() };
+        uint32_t lut[16] = { 0 };
+        int tone = pal_tone; pal_tone = PT_FIGURE;
+        for (int i = 1; i < 16; i++) { COLORREF p = PalColor(c[i]); lut[i] = 0xFF000000u | (uint32_t)GetRValue(p) << 16 | (uint32_t)GetGValue(p) << 8 | GetBValue(p); }
+        pal_tone = tone;
+        for (int f8 = 0; f8 < 8; f8++) for (int st = 0; st < HERO_SPR_STEPS; st++) {
+            int src = f8 <= 4 ? f8 : 8 - f8, mirror = f8 > 4;
+            const uint8_t *px = hero_sprites[cls][sex][src][st];
+            uint32_t *dst = apx + (f8 * HERO_SPR_STEPS + st) * HERO_SPR_W;
+            for (int y = 0; y < HERO_SPR_H; y++) for (int x = 0; x < HERO_SPR_W; x++) {
+                int n = y * HERO_SPR_W + x, v = px[n >> 1] >> (n & 1 ? 0 : 4) & 15;
+                dst[y * HERO_ATLAS_W + (mirror ? HERO_SPR_W - 1 - x : x)] = lut[v];
+            }
+        }
+        memcpy(had, key, sizeof key);
+    }
+    static const int walk[4] = { 1, 0, 2, 0 };
+    int st = moving ? walk[GetTickCount() / 120 % 4] : 0;
+    int dw = FxTrunc(HERO_SPR_W * scale), dh = FxTrunc(HERO_SPR_H * scale);
+    int x = sx - FxTrunc(HERO_SPR_FOOT_X * scale), y = sy + FxTrunc(18 * scale) - FxTrunc(HERO_SPR_FOOT_Y * scale);
+    BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+    AlphaBlend(hdc, x, y, dw, dh, atlas, (dir * HERO_SPR_STEPS + st) * HERO_SPR_W, 0, HERO_SPR_W, HERO_SPR_H, bf);
+    return 1;
+}
+// Beards and elf ears go over the sprite, so they need no frames of their own.
+static void DrawSpriteHeadExtras(HDC hdc, int sx, int sy, fx scale, int side, int profile, int back) {
+    if (hero_beard > 0 && !back) {
+        HBRUSH b = CreateSolidBrush(HeroHairColor()); HGDIOBJ ob = SelectObject(hdc, b), op = SelectObject(hdc, GetStockObject(NULL_PEN));
+        int bx = sx + side * FxTrunc((profile ? 5 : 2) * scale), top = sy + FxTrunc(8 * scale);
+        POINT beard[] = { { bx - FxTrunc(4 * scale), top }, { bx + FxTrunc(4 * scale), top }, { bx + side * FxTrunc(2 * scale), top + FxTrunc((hero_beard == 2 ? 11 : 6) * scale) } };
+        Polygon(hdc, beard, 3); SelectObject(hdc, op); SelectObject(hdc, ob); DeleteObject(b);
+    }
+    if (selected_race == RACE_ELF && selected_class != CLASS_KNIGHT) {
+        int w = scale >= FX(1.5) ? 2 : 1, ey = sy + FxTrunc(3 * scale);
+        for (int s = -1; s <= 1; s += 2) {
+            if (profile && s == side) continue; // the far ear is behind the head
+            PenLine(hdc, w, RGB(235, 200, 165), sx + s * FxTrunc(7 * scale), ey, sx + s * FxTrunc(10 * scale), ey - FxTrunc(4 * scale));
+        }
+    }
+}
+
 // Draws the sprite for this direction with the feet on the shadow; 0 if there is none.
 static int DrawHeroSprite(HDC hdc, int sx, int sy, fx scale, int dir) {
     if (!hero_spr_loaded) LoadHeroSprites();
@@ -83,9 +147,8 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
     COLORREF body_color = RGB(245, 225, 195);
     COLORREF hat_color  = RGB(55, 185, 90);
 
-    if (selected_class == CLASS_NECROMANCER) { body_color = RGB(26, 22, 30); hat_color = RGB(14, 12, 18); } // black cloak and hood
-    else if (selected_class == CLASS_WARRIOR) { body_color = RGB(160, 40, 30); hat_color = RGB(90, 20, 20); }
-    else if (selected_class == CLASS_WIZARD) { body_color = RGB(30, 80, 180); hat_color = RGB(15, 40, 120); }
+    body_color = (COLORREF)hero_class_colours[selected_class % HERO_SPR_CLASSES][0];
+    hat_color = (COLORREF)hero_class_colours[selected_class % HERO_SPR_CLASSES][1];
     if (hero_cloth > 0) { // clothes colour picked on the start screen; the hood a shade darker
         body_color = HeroClothColor(body_color);
         hat_color = RGB(GetRValue(body_color) * 3 / 4, GetGValue(body_color) * 3 / 4, GetBValue(body_color) * 3 / 4);
@@ -97,6 +160,9 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
     int hooded = head_wear ? strcmp(head_wear, "Cloth Hood") == 0 : selected_class == CLASS_NECROMANCER;
     if (clothes) body_color = ClothingColor(clothes);
     if (head_wear) hat_color = ClothingColor(head_wear);
+    if (!spr && DrawClassSprite(hdc, sx, sy, scale, dir, is_running && override_scale == FxI(1), body_color, hat_color, trim)) {
+        spr = 1; DrawSpriteHeadExtras(hdc, sx, sy, scale, side, profile, back);
+    }
 
     if (!spr) {
     HBRUSH body_b = CreateSolidBrush(body_color); HGDIOBJ prev_body = SelectObject(hdc, body_b);
@@ -186,7 +252,7 @@ void DrawHeroAssetEx(HDC hdc, int render_x, int render_y, fx override_scale) {
         SelectObject(hdc, prev_p); DeleteObject(p); DeleteObject(ip);
     } else if (shown_weapon == WEAPON_SWORD) {
         HPEN p = CreatePen(PS_SOLID, 2, RGB(200, 210, 220)); HGDIOBJ prev_p = SelectObject(hdc, p);
-        if (sword_swipe_frame > 0 && selected_class == CLASS_ROGUE) { // rogues stab at vital spots instead of hacking
+        if (sword_swipe_frame > 0 && (ClassFamily(selected_class) == CF_SKULK || selected_class == CLASS_SAMURAI)) { // rogues, ninja and samurai stab at vital spots instead of hacking
             int len = melee_combo_step == 2 ? 30 : 22, bx = sx + FxTrunc(wvx * 4), by = sy + 9 + FxTrunc(wvy * 2);
             DrawIronSword(hdc, bx, by, bx + FxTrunc(FxMul(wvx, FX(1.3)) * len), by + FxTrunc(FxMul(wvy, FX(1.3)) * len / 2));
         } else if (sword_swipe_frame > 0) {
@@ -494,7 +560,7 @@ void DrawFlyingSpell(HDC hdc) {
         Ellipse(hdc, sx - 5, sy - 5, sx + 5, sy + 5);
         SelectObject(hdc, old_b); DeleteObject(core_b);
     } else {
-        HBRUSH core_b = CreateSolidBrush(RGB(100, 190, 255)); HGDIOBJ old_b = SelectObject(hdc, core_b);
+        HBRUSH core_b = CreateSolidBrush(ClassSpellColour()); HGDIOBJ old_b = SelectObject(hdc, core_b);
         POINT shard[] = { {sx, sy - 6}, {sx + 5, sy}, {sx, sy + 6}, {sx - 5, sy} };
         Polygon(hdc, shard, 4);
         SelectObject(hdc, old_b); DeleteObject(core_b);
@@ -508,12 +574,12 @@ void DrawFlyingSpell(HDC hdc) {
 // the Rogue sneak, drawn for a handful of frames after FireClassAbility() runs.
 void DrawClassAbilityFX(HDC hdc) {
     if (ability_visual_frame <= 0) return;
-    if (selected_class == CLASS_NECROMANCER || selected_class == CLASS_WIZARD) return;
+    if (ClassFamily(selected_class) == CF_CASTER) return;
 
     int sx, sy; GetIsoCoords(player_x, player_y, &sx, &sy);
     int r = 10 + (ABILITY_FLASH_FRAMES - ability_visual_frame);
 
-    if (selected_class == CLASS_ROGUE) {
+    if (ClassFamily(selected_class) == CF_SKULK) {
         HPEN dash_p = CreatePen(PS_DOT, 1, RGB(150, 220, 180)); HGDIOBJ old_p = SelectObject(hdc, dash_p);
         HGDIOBJ old_b = SelectObject(hdc, GetStockObject(NULL_BRUSH));
         Ellipse(hdc, sx - r, sy - r / 2, sx + r, sy + r / 2);

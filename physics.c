@@ -157,7 +157,7 @@ void UpdateGamePhysics(void) {
         player_spell.x += player_spell.vx;
         player_spell.y += player_spell.vy;
         if (EnemyAtPoint(player_spell.x, player_spell.y, FX(0.5)) >= 0) {
-            player_spell.active = 0; hit_splash_color = selected_class == CLASS_WIZARD ? RGB(80, 150, 255) : RGB(170, 80, 230); HandleEnemyDamage(player_spell.damage);
+            player_spell.active = 0; hit_splash_color = ClassSpellColour(); HandleEnemyDamage(player_spell.damage);
         } else if (player_spell.x < 0 || player_spell.x >= FxI(MAP_SIZE) || player_spell.y < 0 || player_spell.y >= FxI(MAP_SIZE)) {
             player_spell.active = 0;
         }

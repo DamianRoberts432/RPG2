@@ -129,8 +129,10 @@ const char *TutorWisdom(void) {
 // --- Trials ---------------------------------------------------------------------------------
 static int Natural(int k) {
     int c = (int)selected_class;
-    return k == TR_HERMIT || (k == TR_NECRO && c == CLASS_NECROMANCER) || (k == TR_WIZARD && c == CLASS_WIZARD) ||
-           (k == TR_WITCH && (c == CLASS_WIZARD || c == CLASS_NECROMANCER)) || (k == TR_DOJO && c == CLASS_ROGUE) ||
+    return k == TR_HERMIT || (k == TR_NECRO && c == CLASS_NECROMANCER) ||
+           (k == TR_WIZARD && (c == CLASS_WIZARD || c == CLASS_MAGE || c == CLASS_ENCHANTER)) ||
+           (k == TR_WITCH && (c == CLASS_WITCH || c == CLASS_WIZARD || c == CLASS_NECROMANCER)) ||
+           (k == TR_DOJO && (c == CLASS_ROGUE || c == CLASS_NINJA || c == CLASS_SAMURAI)) ||
            (k == TR_WARRIOR && (c == CLASS_WARRIOR || c == CLASS_KNIGHT));
 }
 // The necromancer's trial: 0 Bones, 1 the Tome, 2 three Bones. A necromancer
