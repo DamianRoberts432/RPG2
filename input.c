@@ -162,7 +162,7 @@ void ProcessGamepadInput(void) {
             y_button_was_down = y_down_gp;
             static int rb_was_down = 0; // RB: the skill learned from a master
             int rb_down_gp = (buttons & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0;
-            if (rb_down_gp && !rb_was_down && !vendor_menu_open && !town_menu) FireLearnedSkill(); // RB is the Sell tab in a shop
+            if (rb_down_gp && !rb_was_down && !(vendor_menu_open && IsNearMerchant()) && !town_menu) FireLearnedSkill(); // RB is the Sell tab in a shop
             rb_was_down = rb_down_gp;
             static int rs_was_down = 0;
             int rs_down_gp = (buttons & XINPUT_GAMEPAD_RIGHT_THUMB) != 0;
