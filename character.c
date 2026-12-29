@@ -16,8 +16,9 @@ int ClassFamily(ClassType c) {
 }
 
 // The colour of the hero's bolt and its splash.
-COLORREF ClassSpellColour(void) {
-    switch (selected_class) {
+COLORREF ClassSpellColour(int cls) {
+    switch (cls) {
+    case CLASS_NINJA: return RGB(190, 195, 205);
     case CLASS_WIZARD: return RGB(80, 150, 255);
     case CLASS_MAGE: return RGB(255, 130, 40);
     case CLASS_ENCHANTER: return RGB(225, 120, 215);

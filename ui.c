@@ -371,7 +371,7 @@ void DrawTabbedMenuOverlay(HDC hdc) {
 
         const int info_x = 260;
         sprintf(buf, "NAME: %.18s", player_name); TextOut(hdc, info_x, 92, buf, (int)strlen(buf));
-        sprintf(buf, "RACE: %-9s CLASS: %s", race_names[selected_race], class_names[selected_class]); TextOut(hdc, info_x, 108, buf, (int)strlen(buf));
+        { int ls = TutorLearnedSkill(); sprintf(buf, "RACE: %-9s CLASS: %s%s%s", race_names[selected_race], class_names[selected_class], ls >= 0 ? "   SKILL 2 (U/RB): " : "", ls >= 0 ? class_names[ls] : ""); } TextOut(hdc, info_x, 108, buf, (int)strlen(buf));
         sprintf(buf, "LEVEL: %d (XP: %d/%d)   HEIGHT: %sm", player_level, player_xp, player_next_level_xp, FxStr(player_height_m, 2)); TextOut(hdc, info_x, 124, buf, (int)strlen(buf));
 
         HGDIOBJ prev_font = SelectObject(hdc, underline_font);

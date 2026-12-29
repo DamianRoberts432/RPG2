@@ -579,7 +579,11 @@ void DrawFlyingSpell(HDC hdc) {
     if (!player_spell.active) return;
     int sx, sy; GetIsoCoords(player_spell.x, player_spell.y, &sx, &sy); sy -= FxTrunc(player_spell.z);
 
-    if (selected_class == CLASS_NECROMANCER) {
+    if (spell_class == CLASS_NINJA) { // a spinning shuriken
+        int a = world_frame % 4, d = a < 2 ? 5 : 4, e = a & 1 ? 3 : 0;
+        PenLine(hdc, 2, RGB(190, 195, 205), sx - d, sy - e, sx + d, sy + e);
+        PenLine(hdc, 2, RGB(190, 195, 205), sx + e, sy - d, sx - e, sy + d);
+    } else if (spell_class == CLASS_NECROMANCER) {
         HBRUSH trail_b = CreateSolidBrush(RGB(60, 20, 90));
         RECT trail = { sx - 2, sy - 2, sx + 2, sy + 2 };
         FillRect(hdc, &trail, trail_b); DeleteObject(trail_b);
@@ -587,7 +591,7 @@ void DrawFlyingSpell(HDC hdc) {
         Ellipse(hdc, sx - 5, sy - 5, sx + 5, sy + 5);
         SelectObject(hdc, old_b); DeleteObject(core_b);
     } else {
-        HBRUSH core_b = CreateSolidBrush(ClassSpellColour()); HGDIOBJ old_b = SelectObject(hdc, core_b);
+        HBRUSH core_b = CreateSolidBrush(ClassSpellColour(spell_class)); HGDIOBJ old_b = SelectObject(hdc, core_b);
         POINT shard[] = { {sx, sy - 6}, {sx + 5, sy}, {sx, sy + 6}, {sx - 5, sy} };
         Polygon(hdc, shard, 4);
         SelectObject(hdc, old_b); DeleteObject(core_b);
@@ -601,18 +605,19 @@ void DrawFlyingSpell(HDC hdc) {
 // the Rogue sneak, drawn for a handful of frames after FireClassAbility() runs.
 void DrawClassAbilityFX(HDC hdc) {
     if (ability_visual_frame <= 0) return;
-    if (ClassFamily(selected_class) == CF_CASTER) return;
+    int fc = ability_fx_class;
+    if (ClassFamily((ClassType)fc) == CF_CASTER && fc != CLASS_HEALER) return;
 
     int sx, sy; GetIsoCoords(player_x, player_y, &sx, &sy);
     int r = 10 + (ABILITY_FLASH_FRAMES - ability_visual_frame);
 
-    if (ClassFamily(selected_class) == CF_SKULK) {
+    if (ClassFamily((ClassType)fc) == CF_SKULK) {
         HPEN dash_p = CreatePen(PS_DOT, 1, RGB(150, 220, 180)); HGDIOBJ old_p = SelectObject(hdc, dash_p);
         HGDIOBJ old_b = SelectObject(hdc, GetStockObject(NULL_BRUSH));
         Ellipse(hdc, sx - r, sy - r / 2, sx + r, sy + r / 2);
         SelectObject(hdc, old_b); SelectObject(hdc, old_p); DeleteObject(dash_p);
     } else {
-        HPEN ring_p = CreatePen(PS_SOLID, 2, RGB(210, 210, 230)); HGDIOBJ old_p = SelectObject(hdc, ring_p);
+        HPEN ring_p = CreatePen(PS_SOLID, 2, fc == CLASS_HEALER ? RGB(250, 225, 130) : fc == CLASS_WARRIOR ? RGB(255, 170, 60) : fc == CLASS_SAMURAI ? RGB(240, 240, 255) : RGB(210, 210, 230)); HGDIOBJ old_p = SelectObject(hdc, ring_p);
         HGDIOBJ old_b = SelectObject(hdc, GetStockObject(NULL_BRUSH));
         Ellipse(hdc, sx - r, sy - r, sx + r, sy + r);
         SelectObject(hdc, old_b); SelectObject(hdc, old_p); DeleteObject(ring_p);

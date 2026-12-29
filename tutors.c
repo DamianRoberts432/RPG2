@@ -15,6 +15,7 @@ enum { TR_NECRO, TR_DOJO, TR_HERMIT, TR_WIZARD, TR_WITCH, TR_WARRIOR, TR_N, TR_E
 typedef struct { uint8_t gifts, active, pad[2]; int32_t ready_day, progress; } TutorState;
 static TutorState ts[TR_N];
 static int32_t tutor_days, summons_known; // summons_known: bit 0 skeletons, bit 1 zombies
+static int32_t skills_learned, learned_skill = -1; // class skills taught by masters (bit per ClassType); the one in the second slot
 static int8_t bonus[8];                   // permanent stat gifts, STR DEX STA MAG LCK INT CHR order
 #define TUTOR_BONUS_MAX 100
 static int site_gx[TR_N], site_gy[TR_N], sites_seed = -1, here_screen = -1, here_kind = -1;
@@ -64,6 +65,7 @@ static int KindHere(void) {
     return here_kind;
 }
 int TutorKindHere(void) { return KindHere(); }
+int TutorLearnedSkill(void) { return learned_skill >= 0 && learned_skill < CLASS_COUNT && learned_skill != (int)selected_class ? learned_skill : -1; }
 int TutorSummonKnown(int type) { return type == SUMMON_GHOST || (type == SUMMON_SKELETON && (summons_known & 1)) || (type == SUMMON_ZOMBIE && (summons_known & 2)); }
 int TutorStatBonus(int i) { return i >= 0 && i < 8 ? bonus[i] : 0; }
 
@@ -184,6 +186,17 @@ static void Reward(int k, char *out, size_t n) {
     if (k == TR_NECRO && nat && nt == 0) { summons_known |= 1; amount = 1; learned = " You can raise skeletons now."; }
     else if (k == TR_NECRO && nat && nt == 1) { summons_known |= 2; amount = 1; learned = " You can raise zombies now."; }
     if (k == TR_WITCH && nat) { if (bonus[3] < TUTOR_BONUS_MAX) bonus[3]++; amount = 1; }
+    // Any hero can learn a tradition's class skills, one per trial, for the second slot.
+    static const int8_t teach[TR_N][3] = { { CLASS_NECROMANCER, -1, -1 }, { CLASS_SAMURAI, CLASS_NINJA, CLASS_ROGUE }, { CLASS_HEALER, -1, -1 },
+                                           { CLASS_WIZARD, CLASS_MAGE, CLASS_ENCHANTER }, { CLASS_WITCH, CLASS_HEALER, -1 }, { CLASS_WARRIOR, CLASS_KNIGHT, -1 } };
+    static char taught[96];
+    for (int j = 0; j < 3 && !*learned; j++) {
+        int c = teach[k][j];
+        if (c < 0 || c == (int)selected_class || (skills_learned >> c & 1)) continue;
+        skills_learned |= 1 << c; learned_skill = c;
+        snprintf(taught, sizeof taught, " You learned the %s's skill: press U (RB on a pad).", class_names[c]);
+        learned = taught;
+    }
     bonus[s] = (int8_t)(bonus[s] + amount > TUTOR_BONUS_MAX ? TUTOR_BONUS_MAX : bonus[s] + amount);
     ts[k].gifts++; ts[k].active = 0; ts[k].progress = 0;
     ts[k].ready_day = tutor_days + TRIAL_WAIT_DAYS;
@@ -296,18 +309,23 @@ void TutorOnEnter(void) {
 }
 
 // --- Save, load, reset ----------------------------------------------------------------------
-#define TUTOR_MAGIC 0x31545554 // "TUT1"
+#define TUTOR_MAGIC 0x32545554    // "TUT2": TUT1 plus the learned class skills
+#define TUTOR_MAGIC_V1 0x31545554 // "TUT1"
 int TutorSave(FILE *f) {
     int32_t magic = TUTOR_MAGIC;
     return fwrite(&magic, 4, 1, f) == 1 && fwrite(ts, sizeof(ts), 1, f) == 1 && fwrite(&tutor_days, 4, 1, f) == 1 &&
-           fwrite(&summons_known, 4, 1, f) == 1 && fwrite(bonus, sizeof(bonus), 1, f) == 1;
+           fwrite(&summons_known, 4, 1, f) == 1 && fwrite(bonus, sizeof(bonus), 1, f) == 1 &&
+           fwrite(&skills_learned, 4, 1, f) == 1 && fwrite(&learned_skill, 4, 1, f) == 1;
 }
-void TutorReset(void) { memset(ts, 0, sizeof(ts)); memset(bonus, 0, sizeof(bonus)); tutor_days = 0; summons_known = 0; }
+void TutorReset(void) { memset(ts, 0, sizeof(ts)); memset(bonus, 0, sizeof(bonus)); tutor_days = 0; summons_known = 0; skills_learned = 0; learned_skill = -1; }
 int TutorLoad(FILE *f) {
     int32_t magic, days, known; static TutorState t[TR_N]; int8_t b[8];
-    if (fread(&magic, 4, 1, f) != 1 || magic != TUTOR_MAGIC || fread(t, sizeof(t), 1, f) != 1 || fread(&days, 4, 1, f) != 1 ||
+    if (fread(&magic, 4, 1, f) != 1 || (magic != TUTOR_MAGIC && magic != TUTOR_MAGIC_V1) || fread(t, sizeof(t), 1, f) != 1 || fread(&days, 4, 1, f) != 1 ||
         fread(&known, 4, 1, f) != 1 || fread(b, sizeof(b), 1, f) != 1) return 0;
     for (int k = 0; k < 8; k++) if (b[k] < 0 || b[k] > TUTOR_BONUS_MAX) return 0;
+    int32_t sk = 0, ls = -1;
+    if (magic == TUTOR_MAGIC && (fread(&sk, 4, 1, f) != 1 || fread(&ls, 4, 1, f) != 1)) return 0;
+    skills_learned = sk & ((1 << CLASS_COUNT) - 1); learned_skill = ls >= 0 && ls < CLASS_COUNT && (skills_learned >> ls & 1) ? ls : -1;
     memcpy(ts, t, sizeof(ts)); memcpy(bonus, b, sizeof(bonus));
     tutor_days = days; summons_known = known & 3;
     return 1;

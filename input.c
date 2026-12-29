@@ -160,6 +160,10 @@ void ProcessGamepadInput(void) {
                 FireClassAbility();
             }
             y_button_was_down = y_down_gp;
+            static int rb_was_down = 0; // RB: the skill learned from a master
+            int rb_down_gp = (buttons & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0;
+            if (rb_down_gp && !rb_was_down) FireLearnedSkill();
+            rb_was_down = rb_down_gp;
             static int rs_was_down = 0;
             int rs_down_gp = (buttons & XINPUT_GAMEPAD_RIGHT_THUMB) != 0;
             if (rs_down_gp && !rs_was_down) CycleCameraZoom();
@@ -397,6 +401,10 @@ void ProcessGamepadInput(void) {
             FireClassAbility();
         }
         y_key_was_down = y_down_kb;
+        static int u_key_was_down = 0; // U: the skill learned from a master
+        int u_down_kb = (GetAsyncKeyState('U') & 0x8000) != 0;
+        if (u_down_kb && !u_key_was_down) FireLearnedSkill();
+        u_key_was_down = u_down_kb;
         static int v_key_was_down = 0;
         int v_down_kb = (GetAsyncKeyState('V') & 0x8000) != 0;
         if (v_down_kb && !v_key_was_down) CycleCameraZoom();
