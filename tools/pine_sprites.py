@@ -110,14 +110,26 @@ def quantise(spr):
     flat = Image.new('RGB', (len(opaque), 1)); flat.putdata(opaque)
     q = flat.quantize(14, method=Image.MEDIANCUT)  # 14 greens, the last entry is the trunk's brown
     pal = q.getpalette()[:42]; idx = list(q.get_flattened_data() if hasattr(q, 'get_flattened_data') else q.getdata())
-    out, k = [], 0
     def needles(x, y): return 0 <= x < W and 0 <= y < H and px[x, y][3] and not trunk(x, y)
+    cols = [tuple(pal[i * 3:i * 3 + 3]) for i in range(14)]
+    grid, k = {}, 0
+    for y in range(H):
+        for x in range(W):
+            if needles(x, y): grid[x, y] = idx[k]; k += 1
+    def l(i): return lum(cols[i])
+    def darker(i):  # the palette entry nearest this green at 62% brightness: a facet crease
+        t = [v * 62 // 100 for v in cols[i]]
+        return min(range(14), key=lambda j: sum((a - b) ** 2 for a, b in zip(cols[j], t)))
+    out = []
     for y in range(H):
         for x in range(W8):
-            if not needles(x, y): out.append(0); continue  # the trunk is drawn in game as a polygon stump
-            edge = not all(needles(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-            out.append(15 if edge else idx[k] + 1); k += 1  # the faintest near-black outline round the silhouette
-    cols = [tuple(pal[i * 3:i * 3 + 3]) for i in range(14)] + [(26, 32, 22)]
+            if (x, y) not in grid: out.append(0); continue  # the trunk is drawn in game as a polygon stump
+            if not all(needles(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))): out.append(15); continue  # near-black outline
+            if not needles(x + 2, y) or not needles(x, y + 2): out.append(darker(darker(grid[x, y])) + 1); continue  # a second, softer ring on the shaded side
+            i = grid[x, y]; below = grid.get((x, y + 1)); right = grid.get((x + 1, y))
+            crease = (below is not None and l(i) - l(below) > 26) or (right is not None and l(i) - l(right) > 36)
+            out.append((darker(i) if crease else i) + 1)  # a dark seam where a lit facet meets a shaded one
+    cols = cols + [(16, 20, 14)]
     trunk_w = sum(1 for x in range(W) if px[x, H - 1][3] and trunk(x, H - 1))
     return W8, H, out, cols, trunk_w
 
